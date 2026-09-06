@@ -1,6 +1,50 @@
-# pico-minicpm5
+# pico-minicpm5 — camera_agent
 
 [English](README.md) · [板端 Demo](app/README.zh-CN.md)
+
+## 摄像头微调模型开发分支
+
+本分支针对用户的 **LiteLM-M / MiniCPM5-1B 摄像头微调模型**，权重 SHA-256 为
+`ccdd9b95fb16c6d880c165a0bcaf3899210db38dda396762b5b452fef648af8e`，
+不是下方的原版 checkpoint。[隔离 camera app](app/camera/README.md) 使用真实
+OM 推理，保留原始输出，并单独报告 XML/schema 解析；**始终 dry-run**，没有
+摄像头驱动或硬件动作执行入口。
+
+8192、10240、16384 三档 camera decode 已首次生成，每档仅调用一次 ATC。
+后续精度恢复仍只用 Tier-0。三档沿用同一份 camera 1024-token prefill、FP16
+embedding/KV 接口及 Tier-0 S16 head，没有借用原版长 context OM。
+这些首次生成的 decode 基线尚未迁移旧 1K decode 的 16 层 Tier-0 V-cache
+优化，不能视为旧优化版本的等价长 context 扩展。
+
+| Decode 容量 | 本地 G03/p826 final-hidden cosine | 完整 camera11 板端对照 |
+|---|---:|---|
+| 8192 | 0.998859350 | FAIL：最低 0.983660102；原文一致 4/11；严格 0/11 |
+| 10240 | 0.998954534 | FAIL：最低 0.975047415；原文一致 6/11；严格 2/11 |
+| 16384 | 0.999001751 | G07 期间主机网络中断；测试未完成，未获资格 |
+
+上表“本地”列只是**注入 CPU 短历史 cache 的单步 libinstsim decode hidden 比较**，
+不是完整词表或累积轨迹精度。完整板端门禁采用原始 HF CPU FP32 golden：
+11 条原始输入、自由生成及 365 个含 EOS 的强制决策，所有同前缀 cosine 必须
+严格大于 0.99。真实满长度历史尚未测试。详见[交付证据](release/camera_agent/README.md)；
+完成但未达标的开发交付件不能标成正式资格通过。
+
+[安装与板端 dry-run](docs/CAMERA_AGENT_INSTALL.zh-CN.md) 使用交付包内的真实路径映射，
+并在目标板封存 manifest，不借用 stock app profile 或授予硬件控制权限。
+
+模型二进制放单独的 Release 资产，不放 Git；camera 交付包不含 SDK 库。
+下方保留的原版示例和性能数据是另一 checkpoint 的基线，**不代表 camera 微调模型成绩**。
+
+已完成的 8K 完整词表审计：强制分支 cosine 均值 0.996324770，346/365 步严格
+大于 0.99。独立 raw 审计和退出检查通过，只证明所报失败结果可信，不代表精度通过。
+合成非零 KV 的位置 8191 运行检查也通过，位置 8192 在构造 backend 前被拒绝；
+这仍不是原生 8192-token 满历史精度证明。
+
+10K 完整审计的强制分支均值为 0.996250864，350/365 步严格大于 0.99。
+独立 raw 审计和文件身份退出检查通过；最差步骤为 G05/index 40、位置 862。
+合成 KV 的位置 10239 检查通过，位置 10240 由 wrapper 拒绝。精度仍为 FAIL，
+原生 10240-token 满历史尚未测试。
+
+## 原版 MiniCPM5 基线（独立 checkpoint）
 
 两次板端会话，按它们真实运行的速度播放。没有加速，也没有剪辑，所以屏幕上的每
 一个数字都是板子当时给出的。

@@ -10,8 +10,10 @@ recursive-include configs *.json
 recursive-include docs *.md
 recursive-include experimental *.md
 recursive-include release *.json *.md
+include release/camera_agent/validate_manifest.py
 recursive-include schemas *.json
 recursive-include tests *.py
+recursive-include tests/fixtures *.json
 global-exclude *.om *.onnx *.safetensors *.image_list *.bin *.dylib *.dll
 global-exclude *.so
 global-exclude .DS_Store

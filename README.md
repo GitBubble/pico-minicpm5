@@ -1,6 +1,60 @@
-# pico-minicpm5
+# pico-minicpm5 — camera_agent
 
 [中文说明](README.zh-CN.md) · [Board demo](app/README.md) · [板端 Demo](app/README.zh-CN.md)
+
+## Camera finetune development branch
+
+This branch targets **LiteLM-M**, the user's MiniCPM5-1B camera finetune
+(`model.safetensors` SHA-256 `ccdd9b95fb16c6d880c165a0bcaf3899210db38dda396762b5b452fef648af8e`).
+It is not the stock checkpoint described below. The isolated
+[camera app](app/camera/README.md) performs native OM inference, preserves raw
+outputs and reports XML/schema parsing separately. It is **dry-run only**:
+there is no camera driver or hardware-action dispatch.
+
+Initial camera decode OMs have been generated for 8192, 10240 and 16384 tokens,
+using exactly one initial ATC invocation per context. Precision recovery remains
+Tier-0 only. All configurations reuse the same camera 1024-token prefill,
+FP16 embedding/KV interface and Tier-0 S16 head. No stock OM is substituted.
+These first-generation decode baselines do not yet carry the previous 1K
+decode's 16-layer Tier-0 V-cache profile; they are not its optimized long-context
+equivalent.
+
+| Decode capacity | Local G03/p826 final-hidden cosine | Full camera11 board comparison |
+|---|---:|---|
+| 8192 | 0.998859350 | FAIL: min 0.983660102; free exact 4/11; strict 0/11 |
+| 10240 | 0.998954534 | FAIL: min 0.975047415; free exact 6/11; strict 2/11 |
+| 16384 | 0.999001751 | Interrupted by host network loss during G07; incomplete, not qualified |
+
+The local numbers are **one short-state, CPU-cache-seeded libinstsim decode**,
+not full-vocabulary or accumulated-trajectory accuracy. The complete board gate
+uses the original HF CPU FP32 golden and all 11 original prompts, free generation
+and 365 forced decisions including EOS, with every aligned cosine strictly
+greater than 0.99. Real filled-length history remains untested. See
+[delivery evidence](release/camera_agent/README.md); completed but failing
+development evidence must never be called a qualified release.
+
+The [installation and board dry-run guide](docs/CAMERA_AGENT_INSTALL.md)
+uses the delivered artifact mapping and target-local manifest sealing. It does
+not select the stock app profile or grant hardware control.
+
+Model binaries belong in separate release assets, not Git. Camera packages do
+not include SDK libraries. The existing stock examples and measurements below
+are retained as a separate baseline, **not camera-finetune results**.
+
+The completed 8K full-vocabulary audit measured forced mean cosine
+0.996324770, with 346/365 steps strictly above 0.99. Independent raw audit and
+postflight passed; this verifies the reported failure, not model qualification.
+Its synthetic nonzero-KV position-8191 execution also passed, with position
+8192 rejected before backend construction. Neither check proves native
+8192-token history accuracy.
+
+The completed 10K audit measured forced mean 0.996250864 and 350/365 steps
+strictly above 0.99. Independent raw audit and immutable-file postflight passed;
+the worst step was G05/index 40 at position 862. The synthetic position-10239
+check passed and position 10240 was rejected by the wrapper. Accuracy is still
+FAIL; native 10240-token history remains untested.
+
+## Stock MiniCPM5 baseline (separate checkpoint)
 
 Two board sessions, played at the speed they actually ran. Nothing is sped up
 and nothing is cut, so the numbers on screen are the ones the board produced.

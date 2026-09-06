@@ -1,0 +1,55 @@
+{
+  "schema": "camera-agent-release.v1",
+  "release": "camera_agent",
+  "checkpoint_sha256": "ccdd9b95fb16c6d880c165a0bcaf3899210db38dda396762b5b452fef648af8e",
+  "qualification_scope": "short_prompt_camera11_on_context_configuration",
+  "qualified": false,
+  "long_history_status": "NOT_TESTED",
+  "golden": {
+    "path": "cpu_short_prompt_golden.json",
+    "bytes": 114449,
+    "sha256": "d135a7f822197a55c3e0cd6044293f51dbf5ae9f5e6f5f05f5acd3c92e15720c"
+  },
+  "gate": {
+    "minimum_full_vocabulary_logit_cosine": {
+      "operator": ">",
+      "threshold": 0.99
+    },
+    "numeric_modes": [
+      "forced",
+      "free_aligned"
+    ],
+    "include_eos_decision": true,
+    "same_full_input_prefix_required": true,
+    "free_text_exact": true,
+    "free_token_ids_exact": true,
+    "free_eos_exact": true,
+    "free_finish_reason_exact": true
+  },
+  "contexts": [
+    {
+      "context_tokens": 8192,
+      "camera_om_status": "MISSING_CAMERA_OM",
+      "camera_om": null,
+      "test_status": "NOT_TESTED",
+      "test_evidence": null,
+      "qualified": false
+    },
+    {
+      "context_tokens": 10240,
+      "camera_om_status": "MISSING_CAMERA_OM",
+      "camera_om": null,
+      "test_status": "NOT_TESTED",
+      "test_evidence": null,
+      "qualified": false
+    },
+    {
+      "context_tokens": 16384,
+      "camera_om_status": "MISSING_CAMERA_OM",
+      "camera_om": null,
+      "test_status": "NOT_TESTED",
+      "test_evidence": null,
+      "qualified": false
+    }
+  ]
+}

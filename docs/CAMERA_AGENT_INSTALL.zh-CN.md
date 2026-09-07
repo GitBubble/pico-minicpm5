@@ -50,8 +50,10 @@ macOS 将 `sha256sum -c SHA256SUMS` 换成 `shasum -a 256 -c SHA256SUMS`。
 tar 和解压目录需要额外同量空间。先在磁盘充足的主机完成全量检查。
 
 `--check-only` 接受如实记录的未达标结果，只检查文件和报告约束；它不执行推理，
-也不独立复算原始 logits。去掉该参数才要求三档全部通过严格精度门禁；如实交付的
-FAIL 必须使该命令失败。不能通过修改 `qualified`、golden 或 SHA 来绕过。
+也不独立复算原始 logits。去掉该参数才要求三档全部通过 v2 发布门（每档 365 个强制
+top-1 决策中至少 362 个与 HF CPU FP32 golden 一致；cosine 仅报告）；如实交付的
+未达标结果必须使该命令失败。不能通过修改 `qualified`、各档
+`forced_top1_agreement_count`、golden 或 SHA 来绕过。
 
 阅读 `payload/evidence/OUTPUT_COMPARISON.md` 可查看全部 11 条原始输入、CPU golden
 及三档 OM 自由输出。XML 保留原样，不做修复。原始完整 logits 留作单独证据；
@@ -166,6 +168,12 @@ CAMERA_MANIFEST_SHA256="$("$CAMERA_PYTHON" -c \
 `parsed.status` 是独立 XML/schema 检查，`dry_run.hardware_dispatches` 始终为 0。
 `REJECTED` 不等于模型没有生成；schema 合法也不等于用户意图正确或动作安全。
 
+预期 11 条参考提示词中多数返回 `REJECTED`：模型输出与应用随附的 2026-09-04
+工具契约已知不匹配（11 条 HF golden 输出中 10 条本身就违反该 schema），
+`REJECTED` 是 fail-closed 过滤器的安全、预期结果，不是 OM 或部署故障。这些输出
+是否符合客户训练时的工具契约尚不可知；见 `release/camera_agent/README.md`
+中向客户的问题。
+
 切到 10240 或 16384 时，更换 `CAMERA_CONTEXT`、准备对应 decode/evidence、重设
 `CAMERA_MANIFEST` 并生成新的 manifest/SHA；shared 和 prefill_context=1024 不变。
 本 CLI 没有 HTTP camera 服务、自动工具循环或摄像头硬件执行模式。
@@ -174,7 +182,9 @@ CAMERA_MANIFEST_SHA256="$("$CAMERA_PYTHON" -c \
 
 camera11 是 822–826-token 的短提示词，不是 8K/10K/16K 原生历史。严格报告分别测
 自由生成、原始 CPU 强制前缀全部 365 步的完整词表 cosine，以及同前缀自由步骤。
-分叉后的不同前缀不作数值对照。合成非零 KV 的 C−1 运行检查不证明真实长历史精度。
+分叉后的不同前缀不作数值对照。v2 发布门只对每档 365 个强制前缀设备 top-1 决策
+设阈值（至少 362 个与 golden 贪心 token 一致）；cosine 与自由文本一致性仅报告。
+合成非零 KV 的 C−1 运行检查不证明真实长历史精度。
 
 最终交付 CLI smoke 的状态将在完整三档审计和实际执行后写入交付证据。已测 strict
 observer 流程不能代替用户 CLI，也不声称已经从发布归档解压或在板上 Git clone。

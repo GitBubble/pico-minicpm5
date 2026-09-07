@@ -2,7 +2,9 @@
 
 This is an isolated **dry-run-only** application for the MiniCPM5-1B LiteLM-M
 camera finetune, not a renamed stock MiniCPM5 deployment. It connects the existing
-merged native runtime to the frozen camera prompt/tool contract. It never loads a
+merged native runtime to the frozen camera prompt/tool contract — our 2026-09-04
+contract; the customer's training-time contract is unknown (see the question in
+the [delivery evidence](../../release/camera_agent/README.md)). It never loads a
 camera driver, executes a tool, repairs model text, guesses missing arguments or
 generates a canned answer. SDK libraries and model files are release-external.
 
@@ -107,10 +109,16 @@ as an ambiguous tool envelope instead of being silently removed.
 
 The frozen tool set has PTZ, zoom, focus, preset and stop, **no iris tool**. Ten
 of the eleven recorded CPU outputs violate this frozen schema; the sixth is
-ordinary text. That does not mean CPU generation failed or that OM differs from
+ordinary text. Those eleven outputs are kept in `camera_contract.json` as
+`fidelity_references` (schema `pico.minicpm5.camera-contract.v2`): they are
+HF-golden fidelity references for the OM, not compliance examples, and the
+filter's rejections are a runtime safety property, not a model or OM failure.
+That does not mean CPU generation failed or that OM differs from
 CPU. Keep numerical/text equivalence, schema correctness and safe user-intent
 handling separate. A schema-valid call to a “do not move” prompt is still not
-authorized, and this adapter cannot dispatch it.
+authorized, and this adapter cannot dispatch it. Whether these outputs match
+the customer's training-time tool contract is unknown — see the customer
+question in the [delivery evidence](../../release/camera_agent/README.md).
 
 ## Lightweight tests and their boundary
 

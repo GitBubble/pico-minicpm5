@@ -82,11 +82,17 @@ def test_frozen_eleven_are_not_business_pass_claims():
     data = camera.contract()
     assert data["source_golden_sha256"] == (
         "8097c8f4379b3c3cc9f1f6ae621b058049044c1bb9bf05da72e4a785da1c6253")
-    assert [c["sequence"] for c in data["cases"]] == list(range(1, 12))
+    assert data["schema"] == "pico.minicpm5.camera-contract.v2" and "cases" not in data
+    provenance = data["input_contract_provenance"]
+    assert provenance["customer_training_contract"] == "UNKNOWN"
+    assert provenance["runtime_role"] == "fail-closed dry-run filter"
+    assert provenance["camera_tools_sha256"].startswith("4f8958ea") and provenance["authored"] == "2026-09-04"
+    assert "not compliance" in data["fidelity_references_note"]
+    assert [c["sequence"] for c in data["fidelity_references"]] == list(range(1, 12))
     assert len(data["input_contract"]["tools"]) == 5
     before = copy.deepcopy(data)
     results = [camera.parse_output(c["generated_text"], c["finish_reason"])
-               for c in data["cases"]]
+               for c in data["fidelity_references"]]
     assert [i + 1 for i, r in enumerate(results) if r["status"] == "NO_CALL"] == [6]
     assert sum(r["status"] == "REJECTED" for r in results) == 10
     assert data == before  # Parser must not repair or change the frozen strings.
@@ -335,7 +341,7 @@ def test_real_tokenizer_all_eleven_frozen_inputs_and_xml_outputs():
     assert golden["input_contract"]["system_prompt"] == config["system_prompt"]
     assert golden["input_contract"]["tools"] == config["tools"]
     assert len(golden["cases"]) == 11
-    for case, fixture in zip(golden["cases"], camera.contract()["cases"]):
+    for case, fixture in zip(golden["cases"], camera.contract()["fidelity_references"]):
         assert case["user"] == fixture["user"]
         rendered, ids = tokenizer.encode_messages([
             {"role": "system", "content": config["system_prompt"]},

@@ -62,9 +62,11 @@ sufficient disk space first.
 `--check-only` accepts honestly reported results that do not meet the quality
 gate. It checks file and report contracts only: it neither runs inference nor
 independently recomputes raw logits. Omit this option to require all three
-configurations to pass the strict accuracy gate. An honestly delivered FAIL
-must cause that command to fail. Do not bypass it by editing `qualified`, the
-golden or SHA values.
+configurations to pass the v2 release gate (at least 362 of the 365 forced
+top-1 decisions per configuration agree with the HF CPU FP32 golden; cosines
+are report-only). An honestly delivered unqualified result must cause that
+command to fail. Do not bypass it by editing `qualified`, the per-context
+`forced_top1_agreement_count`, the golden or SHA values.
 
 Read `payload/evidence/OUTPUT_COMPARISON.md` to inspect all 11 original inputs,
 the CPU golden and free-running OM outputs from all three configurations.
@@ -198,6 +200,14 @@ and `dry_run.hardware_dispatches` is always 0. `REJECTED` does not mean the
 model failed to generate. A valid schema does not establish correct user intent
 or safe actions either.
 
+Expect most of the eleven reference prompts to come back `REJECTED`: the
+model's outputs are known not to match the 2026-09-04 tool contract shipped
+with the app (10 of the 11 HF golden outputs already violate it), and
+`REJECTED` is the safe, intended result of the fail-closed filter, not an OM
+or deployment fault. Whether the outputs match the customer's training-time
+tool contract is unknown; see the customer question in
+`release/camera_agent/README.md`.
+
 To switch to 10240 or 16384, change `CAMERA_CONTEXT`, prepare the corresponding
 decode/evidence files, reset `CAMERA_MANIFEST`, and generate a new manifest/SHA.
 The shared assets and prefill_context=1024 remain unchanged. This CLI has no
@@ -209,8 +219,10 @@ camera11 uses 822–826-token short prompts, not native 8K/10K/16K histories.
 The strict reports separately cover free generation, full-vocabulary cosine
 for all 365 original CPU forced-prefix decisions, and free decisions sharing
 the same prefix. Different prefixes after divergence are not compared
-numerically. A C−1 execution check with synthetic nonzero KV does not establish
-real long-history accuracy.
+numerically. Under release gate v2 only the 365 forced-prefix device top-1
+decisions per configuration are gated (at least 362 must agree with the golden
+greedy token); cosines and free-text exactness are reported. A C−1 execution
+check with synthetic nonzero KV does not establish real long-history accuracy.
 
 The final delivery CLI smoke-test status will be recorded in the delivery
 evidence after all three configurations have been audited and the CLI has

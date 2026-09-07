@@ -1,5 +1,5 @@
 {
-  "schema": "pico.minicpm5.camera-contract.v1",
+  "schema": "pico.minicpm5.camera-contract.v2",
   "source_golden_sha256": "8097c8f4379b3c3cc9f1f6ae621b058049044c1bb9bf05da72e4a785da1c6253",
   "input_contract": {
     "system_prompt": "You control a camera only through the supplied functions. Call exactly one function only when the user explicitly requests one supported action and supplies every required argument. Never guess a missing direction, speed, duration, step, or preset. If the user asks for no device action, is ambiguous, or only asks for advice, do not call a function; answer briefly in the user's language. Use the schema values exactly.",
@@ -170,7 +170,14 @@
       }
     ]
   },
-  "cases": [
+  "input_contract_provenance": {
+    "authored": "2026-09-04",
+    "camera_tools_sha256": "4f8958ea018dd78a0df25a8365f242df8f78e0d471cff53832312c1693af059a",
+    "customer_training_contract": "UNKNOWN",
+    "runtime_role": "fail-closed dry-run filter"
+  },
+  "fidelity_references_note": "The 11 entries below are the original HF CPU FP32 golden outputs under the 2026-09-04 tool contract above; they are OM fidelity references, not compliance or business-pass examples: the fail-closed runtime filter rejects 10 of the 11 by design, and the customer's training-time tool contract is unknown.",
+  "fidelity_references": [
     {
       "sequence": 1,
       "user": "摄像头左转",

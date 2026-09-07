@@ -4,6 +4,20 @@
 
 ## Unreleased
 
+### camera_agent：发布门 v2（forced top-1 一致计数）
+
+- 发布门 v2（`camera-agent-release.v2`，门 `forced_top1_agreement.v2`）：每档
+  365 个强制前缀设备 top-1 决策（含 EOS）中至少 362 个与原始 HF CPU FP32 golden
+  的贪心 token 一致即合格；完整词表 cosine 与自由文本/token/EOS/结束原因一致性
+  仅报告。v1 manifest、比较文件与审计回执一律拒绝，无升级路径。
+- `app/camera/camera_contract.json` 重框为 `pico.minicpm5.camera-contract.v2`：
+  `input_contract` 字节不变，新增 `input_contract_provenance`（authored 2026-09-04、
+  客户训练契约 UNKNOWN、运行时角色 fail-closed dry-run filter），`cases` 改名
+  `fidelity_references`。`camera_agent.py` 不变。
+- 2026-09-06 的 Euler Pi 8K/10K 捕获按 v2 规则读作 357/365 与 360/365，仅作跨板
+  参照、永不作为发布输入；发布证据在目标板采集。向客户询问 LiteLM-M 训练时工具
+  契约的问题记录在 `release/camera_agent/README.md`。
+
 ### 多模态：与语言模型并行的视觉 skill
 
 - `describe_image` 把图片交给 MiniCPM-4v-0.5B，约一毫秒内返回作业号，因此

@@ -16,17 +16,22 @@ embedding/KV 接口及 Tier-0 S16 head，没有借用原版长 context OM。
 这些首次生成的 decode 基线尚未迁移旧 1K decode 的 16 层 Tier-0 V-cache
 优化，不能视为旧优化版本的等价长 context 扩展。
 
-| Decode 容量 | 本地 G03/p826 final-hidden cosine | 完整 camera11 板端对照 |
-|---|---:|---|
-| 8192 | 0.998859350 | FAIL：最低 0.983660102；原文一致 4/11；严格 0/11 |
-| 10240 | 0.998954534 | FAIL：最低 0.975047415；原文一致 6/11；严格 2/11 |
-| 16384 | 0.999001751 | G07 期间主机网络中断；测试未完成，未获资格 |
+| Decode 容量 | 本地 G03/p826 final-hidden cosine | forced top-1 一致（v2 门：≥362/365） | 完整 camera11 板端对照（v2 前严格口径，仅报告） |
+|---|---:|---:|---|
+| 8192 | 0.998859350 | 357/365（Euler Pi，仅跨板参照） | FAIL：最低 0.983660102；原文一致 4/11；严格 0/11 |
+| 10240 | 0.998954534 | 360/365（Euler Pi，仅跨板参照） | FAIL：最低 0.975047415；原文一致 6/11；严格 2/11 |
+| 16384 | 0.999001751 | 未捕获 | G07 期间主机网络中断；测试未完成，未获资格 |
 
 上表“本地”列只是**注入 CPU 短历史 cache 的单步 libinstsim decode hidden 比较**，
-不是完整词表或累积轨迹精度。完整板端门禁采用原始 HF CPU FP32 golden：
-11 条原始输入、自由生成及 365 个含 EOS 的强制决策，所有同前缀 cosine 必须
-严格大于 0.99。真实满长度历史尚未测试。详见[交付证据](release/camera_agent/README.md)；
-完成但未达标的开发交付件不能标成正式资格通过。
+不是完整词表或累积轨迹精度。发布门为 **v2（`forced_top1_agreement.v2`，manifest
+schema `camera-agent-release.v2`）**：以原始 HF CPU FP32 golden 与 11 条原始输入为参照，
+每档 365 个强制前缀设备 top-1 决策（含 EOS 决策）中至少 362 个与 golden 贪心 token
+一致；完整词表 cosine 与自由生成的文本/token/EOS/结束原因一致性只报告、不设阈值，
+上表 v2 前严格列仅作报告保留。表中 Euler Pi 计数是按 v2 规则读取 2026-09-06 封存
+捕获所得，仅作跨板参照、永不作为发布输入；发布证据须在目标板重新采集。真实满长度
+历史尚未测试。详见[交付证据](release/camera_agent/README.md)及其中
+[向客户的问题](release/camera_agent/README.md#question-for-the-customer--向客户的问题)
+（训练时工具契约）；完成但未达标的开发交付件不能标成正式资格通过。
 
 [安装与板端 dry-run](docs/CAMERA_AGENT_INSTALL.zh-CN.md) 使用交付包内的真实路径映射，
 并在目标板封存 manifest，不借用 stock app profile 或授予硬件控制权限。

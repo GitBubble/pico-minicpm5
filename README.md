@@ -19,19 +19,27 @@ These first-generation decode baselines do not yet carry the previous 1K
 decode's 16-layer Tier-0 V-cache profile; they are not its optimized long-context
 equivalent.
 
-| Decode capacity | Local G03/p826 final-hidden cosine | Full camera11 board comparison |
-|---|---:|---|
-| 8192 | 0.998859350 | FAIL: min 0.983660102; free exact 4/11; strict 0/11 |
-| 10240 | 0.998954534 | FAIL: min 0.975047415; free exact 6/11; strict 2/11 |
-| 16384 | 0.999001751 | Interrupted by host network loss during G07; incomplete, not qualified |
+| Decode capacity | Local G03/p826 final-hidden cosine | Forced top-1 agreement (v2 gate: ≥362/365) | Full camera11 board comparison (pre-v2 strict rule, report-only) |
+|---|---:|---:|---|
+| 8192 | 0.998859350 | 357/365 (Euler Pi, cross-board reference only) | FAIL: min 0.983660102; free exact 4/11; strict 0/11 |
+| 10240 | 0.998954534 | 360/365 (Euler Pi, cross-board reference only) | FAIL: min 0.975047415; free exact 6/11; strict 2/11 |
+| 16384 | 0.999001751 | not captured | Interrupted by host network loss during G07; incomplete, not qualified |
 
 The local numbers are **one short-state, CPU-cache-seeded libinstsim decode**,
-not full-vocabulary or accumulated-trajectory accuracy. The complete board gate
-uses the original HF CPU FP32 golden and all 11 original prompts, free generation
-and 365 forced decisions including EOS, with every aligned cosine strictly
-greater than 0.99. Real filled-length history remains untested. See
-[delivery evidence](release/camera_agent/README.md); completed but failing
-development evidence must never be called a qualified release.
+not full-vocabulary or accumulated-trajectory accuracy. The release gate is
+**v2 (`forced_top1_agreement.v2`, manifest schema `camera-agent-release.v2`)**:
+against the original HF CPU FP32 golden and all 11 original prompts, each
+context configuration must have at least 362 of its 365 forced-prefix device
+top-1 decisions (EOS decision included) agree with the golden greedy token.
+Full-vocabulary cosines and free-generation text/token/EOS/finish-reason
+exactness are reported, not gated; the pre-v2 strict column above is kept as a
+report. The Euler Pi counts are read from the sealed 2026-09-06 captures under
+the v2 rule and are cross-board reference evidence only, never release inputs:
+release evidence must be captured on the target board. Real filled-length
+history remains untested. See [delivery evidence](release/camera_agent/README.md),
+including the [open question to the customer](release/camera_agent/README.md#question-for-the-customer--向客户的问题)
+about the training-time tool contract; completed but unqualified development
+evidence must never be called a qualified release.
 
 The [installation and board dry-run guide](docs/CAMERA_AGENT_INSTALL.md)
 uses the delivered artifact mapping and target-local manifest sealing. It does

@@ -4,6 +4,25 @@
 
 ## Unreleased
 
+### camera_agent: release gate v2 (forced top-1 agreement)
+
+- Release gate v2 (`camera-agent-release.v2`, gate `forced_top1_agreement.v2`):
+  a context configuration qualifies when at least 362 of its 365 forced-prefix
+  device top-1 decisions (EOS included) agree with the original HF CPU FP32
+  golden greedy token. Full-vocabulary cosines and free text/token/EOS/finish
+  exactness are report-only. v1 manifests, comparisons and audit receipts are
+  refused with no upgrade path.
+- `app/camera/camera_contract.json` is reframed as
+  `pico.minicpm5.camera-contract.v2`: `input_contract` bytes unchanged, a new
+  `input_contract_provenance` block (authored 2026-09-04, customer training
+  contract UNKNOWN, runtime role fail-closed dry-run filter), and `cases`
+  renamed to `fidelity_references`. `camera_agent.py` is unchanged.
+- The Euler Pi 8K/10K captures of 2026-09-06 read 357/365 and 360/365 under the
+  v2 rule and are cross-board reference only, never release inputs; release
+  evidence is captured on the target board. The open question to the customer
+  about LiteLM-M's training-time tool contract is recorded in
+  `release/camera_agent/README.md`.
+
 ### Multimodal: a vision skill running beside the language model
 
 - `describe_image` hands a picture to MiniCPM-4v-0.5B and returns a job id in

@@ -109,10 +109,13 @@ as an ambiguous tool envelope instead of being silently removed.
 
 The frozen tool set has PTZ, zoom, focus, preset and stop, **no iris tool**. Ten
 of the eleven recorded CPU outputs violate this frozen schema; the sixth is
-ordinary text. Those eleven outputs are kept in `camera_contract.json` as
-`fidelity_references` (schema `pico.minicpm5.camera-contract.v2`): they are
-HF-golden fidelity references for the OM, not compliance examples, and the
-filter's rejections are a runtime safety property, not a model or OM failure.
+ordinary text. Those eleven outputs are kept in `camera_contract.json` as `cases` (the file
+is byte-bound by the frozen board capture scripts); the sibling
+`camera_contract_provenance.json` records that they are HF-golden fidelity
+references for the OM, not compliance examples, that the tool contract was
+authored by this project on 2026-09-04 and the customer's training-time
+contract is unknown, and that the filter's rejections are a runtime safety
+property, not a model or OM failure.
 That does not mean CPU generation failed or that OM differs from
 CPU. Keep numerical/text equivalence, schema correctness and safe user-intent
 handling separate. A schema-valid call to a “do not move” prompt is still not

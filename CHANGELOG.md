@@ -12,11 +12,13 @@
   golden greedy token. Full-vocabulary cosines and free text/token/EOS/finish
   exactness are report-only. v1 manifests, comparisons and audit receipts are
   refused with no upgrade path.
-- `app/camera/camera_contract.json` is reframed as
-  `pico.minicpm5.camera-contract.v2`: `input_contract` bytes unchanged, a new
-  `input_contract_provenance` block (authored 2026-09-04, customer training
-  contract UNKNOWN, runtime role fail-closed dry-run filter), and `cases`
-  renamed to `fidelity_references`. `camera_agent.py` is unchanged.
+- `app/camera/camera_contract.json` stays byte-identical (the frozen board
+  capture scripts bind its schema, keys and `cases` roster). Its reframe lives
+  in the new sibling `app/camera/camera_contract_provenance.json`: the contract
+  SHA, `input_contract_provenance` (authored 2026-09-04 by this project,
+  customer training contract UNKNOWN, runtime role fail-closed dry-run filter)
+  and the note that the 11 `cases` are OM fidelity references, not compliance
+  examples. `camera_agent.py` is unchanged.
 - The Euler Pi 8K/10K captures of 2026-09-06 read 357/365 and 360/365 under the
   v2 rule and are cross-board reference only, never release inputs; release
   evidence is captured on the target board. The open question to the customer

@@ -1,0 +1,17 @@
+{
+  "schema": "pico.minicpm5.camera-contract-provenance.v1",
+  "contract_path": "camera_contract.json",
+  "contract_sha256": "81fef00fef1506e989bcb51c851bb73a9ea73ba84ff54b578eccc1d14b8b6d29",
+  "contract_schema": "pico.minicpm5.camera-contract.v1",
+  "source_golden_sha256": "8097c8f4379b3c3cc9f1f6ae621b058049044c1bb9bf05da72e4a785da1c6253",
+  "why_separate_file": "camera_contract.json is bound byte-exactly by the frozen board capture scripts (strict_camera11_context_board.validate_golden pins its schema, its four keys and its `cases` roster) and is sealed into every deployment manifest by camera_agent.source_paths(); the reframe therefore lives here, not in the contract.",
+  "input_contract_provenance": {
+    "authored": "2026-09-04",
+    "author": "this project (pico-minicpm5 camera_agent), not the customer",
+    "camera_tools_sha256": "4f8958ea018dd78a0df25a8365f242df8f78e0d471cff53832312c1693af059a",
+    "customer_training_contract": "UNKNOWN",
+    "runtime_role": "fail-closed dry-run filter"
+  },
+  "cases_role": "fidelity_references",
+  "fidelity_references_note": "The 11 `cases` in camera_contract.json are the original HF CPU FP32 golden outputs under the 2026-09-04 tool contract above; they are OM fidelity references, not compliance or business-pass examples: the fail-closed runtime filter rejects 10 of the 11 by design, and the customer's training-time tool contract is unknown."
+}

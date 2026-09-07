@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Synthetic interface/gate tests: no board, native executor, OM or model run."""
 import copy
+import hashlib
 import importlib.util
 import json
 import os
@@ -82,17 +83,26 @@ def test_frozen_eleven_are_not_business_pass_claims():
     data = camera.contract()
     assert data["source_golden_sha256"] == (
         "8097c8f4379b3c3cc9f1f6ae621b058049044c1bb9bf05da72e4a785da1c6253")
-    assert data["schema"] == "pico.minicpm5.camera-contract.v2" and "cases" not in data
-    provenance = data["input_contract_provenance"]
-    assert provenance["customer_training_contract"] == "UNKNOWN"
-    assert provenance["runtime_role"] == "fail-closed dry-run filter"
-    assert provenance["camera_tools_sha256"].startswith("4f8958ea") and provenance["authored"] == "2026-09-04"
-    assert "not compliance" in data["fidelity_references_note"]
-    assert [c["sequence"] for c in data["fidelity_references"]] == list(range(1, 12))
+    # The contract itself stays byte-bound by the frozen board capture scripts.
+    assert data["schema"] == "pico.minicpm5.camera-contract.v1"
+    assert set(data) == {"schema", "source_golden_sha256", "input_contract", "cases"}
+    provenance_file = camera.HERE / "camera_contract_provenance.json"
+    provenance = json.loads(provenance_file.read_text(encoding="utf-8"))
+    assert provenance["schema"] == "pico.minicpm5.camera-contract-provenance.v1"
+    contract_bytes = (camera.HERE / "camera_contract.json").read_bytes()
+    assert provenance["contract_sha256"] == hashlib.sha256(contract_bytes).hexdigest()
+    assert provenance["source_golden_sha256"] == data["source_golden_sha256"]
+    assert provenance["cases_role"] == "fidelity_references"
+    origin = provenance["input_contract_provenance"]
+    assert origin["customer_training_contract"] == "UNKNOWN"
+    assert origin["runtime_role"] == "fail-closed dry-run filter"
+    assert origin["camera_tools_sha256"].startswith("4f8958ea") and origin["authored"] == "2026-09-04"
+    assert "not compliance" in provenance["fidelity_references_note"]
+    assert [c["sequence"] for c in data["cases"]] == list(range(1, 12))
     assert len(data["input_contract"]["tools"]) == 5
     before = copy.deepcopy(data)
     results = [camera.parse_output(c["generated_text"], c["finish_reason"])
-               for c in data["fidelity_references"]]
+               for c in data["cases"]]
     assert [i + 1 for i, r in enumerate(results) if r["status"] == "NO_CALL"] == [6]
     assert sum(r["status"] == "REJECTED" for r in results) == 10
     assert data == before  # Parser must not repair or change the frozen strings.
@@ -341,7 +351,7 @@ def test_real_tokenizer_all_eleven_frozen_inputs_and_xml_outputs():
     assert golden["input_contract"]["system_prompt"] == config["system_prompt"]
     assert golden["input_contract"]["tools"] == config["tools"]
     assert len(golden["cases"]) == 11
-    for case, fixture in zip(golden["cases"], camera.contract()["fidelity_references"]):
+    for case, fixture in zip(golden["cases"], camera.contract()["cases"]):
         assert case["user"] == fixture["user"]
         rendered, ids = tokenizer.encode_messages([
             {"role": "system", "content": config["system_prompt"]},

@@ -91,6 +91,9 @@ def test_frozen_eleven_are_not_business_pass_claims():
     assert provenance["schema"] == "pico.minicpm5.camera-contract-provenance.v1"
     contract_bytes = (camera.HERE / "camera_contract.json").read_bytes()
     assert provenance["contract_sha256"] == hashlib.sha256(contract_bytes).hexdigest()
+    # The frozen board capture scripts bind these exact bytes; a rewrite must fail here first.
+    assert (len(contract_bytes), hashlib.sha256(contract_bytes).hexdigest()) == (
+        14408, "81fef00fef1506e989bcb51c851bb73a9ea73ba84ff54b578eccc1d14b8b6d29")
     assert provenance["source_golden_sha256"] == data["source_golden_sha256"]
     assert provenance["cases_role"] == "fidelity_references"
     origin = provenance["input_contract_provenance"]

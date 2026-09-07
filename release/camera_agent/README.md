@@ -113,9 +113,11 @@ pass; it never grants camera execution or long-history qualification.
 
 The 2026-09-06 Euler Pi 8K/10K captures, re-projected with the v2 auditor on
 2026-09-08, read **357/365** and **360/365** forced top-1 agreements. They are
-kept as cross-board reference evidence and are never release inputs: the v2
-payload accepts only evidence captured on the target board named in its
-provenance, and no v1 portable projection is ever admitted.
+kept as cross-board reference evidence and are never release inputs: the
+payload preparer admits only comparisons whose captured board identity is the
+target board (Orange Pi Ai Fly, machine_id `a3855d88…`) audited by the
+target-board auditor, each `provenance.json` records that identity under
+`capture_board`, and no v1 portable projection is ever admitted.
 
 ## Question for the customer / 向客户的问题
 

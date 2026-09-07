@@ -216,7 +216,8 @@ def validate(path, check_only=False):
             om = context["camera_om"]
             keys(om, "role context_tokens checkpoint_sha256 file", "camera OM")
             require(om["role"] == "decode" and om["context_tokens"] == context["context_tokens"]
-                    and om["checkpoint_sha256"] == CHECKPOINT_SHA and om["file"]["path"].endswith(".om"),
+                    and om["checkpoint_sha256"] == CHECKPOINT_SHA and isinstance(om["file"], dict)
+                    and isinstance(om["file"].get("path"), str) and om["file"]["path"].endswith(".om"),
                     "camera decode identity mismatch; stock OM is not interchangeable")
             bound(root, om["file"], ledger, load=False)
             if context["test_status"] == "NOT_TESTED":
@@ -248,7 +249,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         result = validate(args.manifest, args.check_only)
-    except (ValueError, OSError, KeyError, TypeError, IndexError) as error:
+    except (ValueError, OSError, KeyError, TypeError, IndexError, AttributeError) as error:
         print(json.dumps({"status": "REJECTED", "qualified": False, "error": str(error)}))
         return 1
     print(json.dumps(result))

@@ -397,3 +397,32 @@ def test_all_three_contexts_at_threshold_qualify_release(monkeypatch, tmp_path):
     with pytest.raises(ValueError, match="context qualification"):
         target.validate(completed_manifest(monkeypatch, tmp_path, flips, {**claims, 16384: 361}, qualified,
                                            completed=tuple(flips)))
+
+
+def test_eos_decision_is_a_counted_forced_step(monkeypatch, draft):
+    """The last golden step is the EOS decision; a device disagreement there must count."""
+    report = comparison_report()
+    eos_steps = 0
+    for case in report["cases"][:4]:
+        ids = case["forced_device_top1_token_ids"]
+        assert ids[-1] in (1, 130073)  # golden ends with EOS
+        ids[-1] = (ids[-1] + 7) % 130560
+        eos_steps += 1
+    context = synthetic_context(monkeypatch, report, audit_receipt())
+    passed, count, rows = target.completed_evidence(Path("."), context, GOLDEN, {})
+    assert count == 365 - eos_steps == 361 and passed is False
+    assert [r["forced_top1_agreement_count"] for r in rows][:4] == [len(GOLDEN["cases"][i]["generated_ids"]) - 1 for i in range(4)]
+    report["cases"][3]["forced_device_top1_token_ids"][-1] = GOLDEN["cases"][3]["generated_ids"][-1]
+    context = synthetic_context(monkeypatch, report, audit_receipt())
+    passed, count, _ = target.completed_evidence(Path("."), context, GOLDEN, {})
+    assert count == 362 and passed is True
+
+
+def test_non_string_om_path_is_rejected_as_json(draft, capsys):
+    mutate(draft, lambda m: m["contexts"][0].update(
+        camera_om_status="AVAILABLE", test_status="NOT_TESTED", test_evidence=None,
+        camera_om={"role": "decode", "context_tokens": 8192, "checkpoint_sha256": target.CHECKPOINT_SHA,
+                   "file": {"path": 42, "bytes": 1, "sha256": "0" * 64}}))
+    assert target.main(["--manifest", str(draft), "--check-only"]) == 1
+    out = json.loads(capsys.readouterr().out)
+    assert out["status"] == "REJECTED" and out["qualified"] is False

@@ -49,18 +49,22 @@ Model binaries belong in separate release assets, not Git. Camera packages do
 not include SDK libraries. The existing stock examples and measurements below
 are retained as a separate baseline, **not camera-finetune results**.
 
-The completed 8K full-vocabulary audit measured forced mean cosine
-0.996324770, with 346/365 steps strictly above 0.99. Independent raw audit and
-postflight passed; this verifies the reported failure, not model qualification.
+Euler Pi cross-board reference (2026-09-06, pre-v2 strict11 rule; not a
+release input): the completed 8K full-vocabulary audit measured forced mean
+cosine 0.996324770, with 346/365 steps strictly above 0.99, and read 357/365
+forced top-1 agreements under the v2 count. Independent raw audit and postflight
+passed; they verify the reported evidence, not model qualification.
 Its synthetic nonzero-KV position-8191 execution also passed, with position
 8192 rejected before backend construction. Neither check proves native
 8192-token history accuracy.
 
-The completed 10K audit measured forced mean 0.996250864 and 350/365 steps
-strictly above 0.99. Independent raw audit and immutable-file postflight passed;
-the worst step was G05/index 40 at position 862. The synthetic position-10239
-check passed and position 10240 was rejected by the wrapper. Accuracy is still
-FAIL; native 10240-token history remains untested.
+The completed 10K Euler Pi audit (same reference-only status) measured forced
+mean 0.996250864 and 350/365 steps strictly above 0.99, reading 360/365 under
+the v2 count. Independent raw audit and immutable-file postflight passed; the
+worst step was G05/index 40 at position 862. The synthetic position-10239 check
+passed and position 10240 was rejected by the wrapper. The pre-v2 strict11
+verdict for both contexts was FAIL; it is retained as a report label only.
+Native 10240-token history remains untested.
 
 ## Stock MiniCPM5 baseline (separate checkpoint)
 

@@ -4,6 +4,23 @@
 
 ## Unreleased
 
+### camera_agent：发布门 v2.1（K=3 共识）
+
+- 发布门 v2.1（`camera-agent-release.v2.1`，门 `forced_top1_agreement.v2.1`）取代
+  v2 但不放宽：阈值（365 个强制前缀决策、含 EOS，≥362）与 HF CPU FP32 golden 参照
+  不变，每档证据改为**目标板三次独立捕获、逐步 2-of-3 共识；无多数的步为 null，按
+  不一致计**。比较 schema `camera-agent-context-comparison.v2.1` 新增 `consensus`
+  块（k、规则、三份来源 portable/回执/审计 SHA、各次捕获计数、共识计数、不稳定步、
+  捕获板身份与 boot id）与每用例 `free_outputs_per_capture`；回执 schema
+  `camera-agent-context-audit.v2.1`（`PASS_CONSENSUS_OF_3_INDEPENDENT_AUDITS`）绑定
+  三份来源回执；manifest 各档新增 `consensus_k: 3` 与 `per_capture_counts`。v1 与
+  v2（单次捕获）的 manifest、比较文件与回执一律拒绝，无升级路径。
+- 原因（用户 2026-09-08 裁定）：Orange Pi Ai Fly 板的 Vector 数据通路对同一输入不可
+  逐字节重复（lane-15 非确定性，首个分歧在第 6 层注意力概率）。已作为已知问题记入
+  `release/camera_agent/README.md`；厂商报告在 gate 工作目录另行撰写。
+- 2026-09-06 的 Euler Pi 8K/10K 捕获仍是单次捕获的跨板参照（按 v2 计数 357/365、
+  360/365），不能构成 v2.1 共识。
+
 ### camera_agent：发布门 v2（forced top-1 一致计数）
 
 - 发布门 v2（`camera-agent-release.v2`，门 `forced_top1_agreement.v2`）：每档

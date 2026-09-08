@@ -34,39 +34,72 @@ def mutate(path, callback):
     path.write_text(json.dumps(value))
 
 
-def case_report(index=0, disagreements=0):
+RULE = target.CONSENSUS_RULE
+SOURCE_RECEIPTS = ["1" * 64, "2" * 64, "3" * 64]
+
+
+def free_output(golden):
+    return {"generated_text": golden["generated_text"], "generated_ids": list(golden["generated_ids"]),
+            "finish_reason": golden["finish_reason"], "eos_token_id": golden["eos"]["token_id"]}
+
+
+def case_report(index=0, disagreements=0, unstable=0):
+    """Synthetic K=3 consensus case: disagree (stable, 2-of-3 wrong) on the first
+    `disagreements` golden steps, then `unstable` null steps, agree elsewhere.
+    Never released as inference evidence."""
     golden = GOLDEN["cases"][index]
     reference = list(golden["generated_ids"])
-    # Synthetic device decisions: disagree on the first `disagreements` golden
-    # steps, agree elsewhere. Never released as inference evidence.
-    top1 = [(t + 1) % 130560 if j < disagreements else t for j, t in enumerate(reference)]
+    top1 = [(t + 1) % 130560 if j < disagreements else None if j < disagreements + unstable else t
+            for j, t in enumerate(reference)]
     return {
         "sequence": golden["sequence"],
         "input_ids_sha256": target.ids_sha(golden["input_ids"]),
-        "generated_text": golden["generated_text"],
-        "generated_ids": reference,
-        "finish_reason": golden["finish_reason"],
-        "eos_token_id": golden["eos"]["token_id"],
+        **free_output(golden),
         "forced_device_top1_token_ids": top1,
         # Synthetic scalars only, never released as inference evidence.
         "forced_cosines": [1.0] * len(reference),
         "free_aligned_cosines": [1.0] * len(reference),
+        "free_outputs_per_capture": [free_output(golden) for _ in range(3)],
     }
 
 
-def comparison_report(context_tokens=8192, decode_sha="synthetic-test-only", disagreements=()):
+def consensus_block(cases, per_capture_counts=None):
+    """Recount the synthetic consensus arrays the way the consensus tool reports them."""
+    count = sum(a == b for case, gold in zip(cases, GOLDEN["cases"])
+                for a, b in zip(case["forced_device_top1_token_ids"], gold["generated_ids"]) if a is not None)
+    unstable = [sum(t is None for t in case["forced_device_top1_token_ids"]) for case in cases]
+    counts = [count] * 3 if per_capture_counts is None else list(per_capture_counts)
+    return {"k": 3, "rule": RULE,
+            "source_portable_sha256s": ["a" * 64, "b" * 64, "c" * 64], "source_receipt_sha256s": list(SOURCE_RECEIPTS),
+            "source_audit_sha256s": ["d" * 64, "e" * 64, "f" * 64],
+            "per_capture_counts": counts, "min_count": min(counts), "max_count": max(counts),
+            "consensus_count": count, "unstable_steps_total": sum(unstable), "per_case_unstable_steps": unstable,
+            "capture_board": {"machine_id": "a3855d88c48740f78f64d2e8817c1a5c", "hostname": "orangepiaifly",
+                              "device_tree_model": "Orange Pi Ai Fly eMMC"},
+            "capture_boot_ids": ["boot-1", "boot-2", "boot-3"]}
+
+
+def comparison_report(context_tokens=8192, decode_sha="synthetic-test-only", disagreements=(), unstable=(),
+                      per_capture_counts=None):
     per_case = list(disagreements) + [0] * (11 - len(disagreements))
+    per_null = list(unstable) + [0] * (11 - len(unstable))
+    cases = [case_report(i, per_case[i], per_null[i]) for i in range(11)]
     return {
         "schema": target.COMPARISON_SCHEMA, "completed": True,
         "context_tokens": context_tokens, "checkpoint_sha256": target.CHECKPOINT_SHA,
         "golden_sha256": target.GOLDEN_SHA, "decode_sha256": decode_sha,
         "reference_scope": target.SCOPE, "input_contract_sha256": INPUT_CONTRACT_SHA,
-        "cases": [case_report(i, per_case[i]) for i in range(11)],
+        "cases": cases, "consensus": consensus_block(cases, per_capture_counts),
     }
 
 
 def audit_receipt(sha="synthetic-report-test-only"):
-    return {"schema": target.AUDIT_SCHEMA, "status": "PASS_INDEPENDENT_AUDIT", "comparison_sha256": sha}
+    return {"schema": target.AUDIT_SCHEMA, "status": target.AUDIT_STATUS, "comparison_sha256": sha,
+            "source_receipt_sha256s": list(SOURCE_RECEIPTS)}
+
+
+def compare(case, index=0):
+    return target.compare_case(case, GOLDEN["cases"][index], sum(t is None for t in case["forced_device_top1_token_ids"]))
 
 
 def synthetic_context(monkeypatch, report, audit, context_tokens=8192):
@@ -83,10 +116,12 @@ def test_pending_fixture_is_honest_but_not_qualified(draft):
     result = target.validate(draft, check_only=True)
     assert result["qualified"] is False
     assert result["status"] == "VALID_UNQUALIFIED_MANIFEST"
-    assert result["gate"] == "forced_top1_agreement.v2" and result["forced_top1_threshold"] == 362
+    assert result["gate"] == "forced_top1_agreement.v2.1" and result["forced_top1_threshold"] == 362
+    assert result["consensus_k"] == 3
     assert [r["context_tokens"] for r in result["contexts"]] == [8192, 10240, 16384]
     assert [r["forced_top1_agreement_count"] for r in result["contexts"]] == [None, None, None]
-    assert all(r["forced_top1_threshold"] == 362 for r in result["contexts"])
+    assert [r["per_capture_counts"] for r in result["contexts"]] == [None, None, None]
+    assert all(r["forced_top1_threshold"] == 362 and r["consensus_k"] == 3 for r in result["contexts"])
     assert result["long_history_status"] == "NOT_TESTED"
     with pytest.raises(ValueError, match="NOT_QUALIFIED"):
         target.validate(draft)
@@ -98,15 +133,18 @@ def test_cli_qualification_default_fails_closed_and_check_only_accepts(draft, ca
     assert target.main(["--manifest", str(draft), "--check-only"]) == 0
 
 
-def test_template_manifest_is_v2_pending_and_matches_fixture():
+def test_template_manifest_is_v2_1_pending_and_matches_fixture():
     template = json.loads((RELEASE / "manifest.json").read_text())
     assert template == MANIFEST
-    assert template["schema"] == "camera-agent-release.v2" and template["gate"] == target.GATE
+    assert template["schema"] == "camera-agent-release.v2.1" and template["gate"] == target.GATE
+    assert template["gate"]["id"] == "forced_top1_agreement.v2.1"
     assert template["gate"]["operator"] == ">=" and template["gate"]["threshold"] == 362
     assert template["gate"]["of"] == 365 and "forced_cosines" in template["gate"]["report_only"]
+    assert template["gate"]["consensus"] == {"k": 3, "rule": RULE} and "2-of-K majority is null" in RULE
     for row in template["contexts"]:
         assert row["camera_om_status"] == "MISSING_CAMERA_OM" and row["test_status"] == "NOT_TESTED"
         assert row["forced_top1_agreement_count"] is None and row["forced_top1_threshold"] == 362
+        assert row["consensus_k"] == 3 and row["per_capture_counts"] is None
         assert row["qualified"] is False
 
 
@@ -150,12 +188,21 @@ def test_delivery_has_no_local_paths_or_credentials():
     lambda m: m["contexts"][0].update(forced_top1_agreement_count=0),
     lambda m: m["contexts"][0].update(forced_top1_threshold=361),
     lambda m: m["contexts"][0].pop("forced_top1_agreement_count"),
+    lambda m: m["contexts"][0].update(consensus_k=1),
+    lambda m: m["contexts"][0].update(consensus_k=2),
+    lambda m: m["contexts"][0].pop("consensus_k"),
+    lambda m: m["contexts"][0].update(per_capture_counts=[365, 365, 365]),
+    lambda m: m["contexts"][0].pop("per_capture_counts"),
+    lambda m: m["gate"].update(consensus={"k": 1, "rule": RULE}),
+    lambda m: m["gate"].update(consensus={"k": 3, "rule": "single capture"}),
+    lambda m: m["gate"].pop("consensus"),
     lambda m: m["gate"].update(operator=">"),
     lambda m: m["gate"].update(threshold=361),
     lambda m: m["gate"].update(of=364),
     lambda m: m["gate"]["report_only"].append("forced_top1_agreement_count"),
     lambda m: m["gate"].update(minimum_full_vocabulary_logit_cosine={"operator": ">", "threshold": 0.99}),
     lambda m: m.update(schema="camera-agent-release.v1"),
+    lambda m: m.update(schema="camera-agent-release.v2"),
     lambda m: m.update(long_history_status="PASS"),
     lambda m: m.update(checkpoint_sha256="0" * 64),
     lambda m: m.update(stock_release="v0.2.0"),
@@ -173,6 +220,12 @@ def test_v1_release_manifest_has_no_upgrade_path(draft):
         target.validate(draft, check_only=True)
 
 
+def test_v2_single_capture_release_manifest_has_no_upgrade_path(draft):
+    mutate(draft, lambda m: m.update(schema="camera-agent-release.v2"))
+    with pytest.raises(ValueError, match="v2 single-capture release manifest"):
+        target.validate(draft, check_only=True)
+
+
 def test_golden_tamper_and_missing_refused(draft):
     path = draft.parent / "cpu_short_prompt_golden.json"
     path.write_bytes(path.read_bytes().replace("摄像头左转".encode(), "摄像头右转".encode()))
@@ -187,9 +240,9 @@ def test_golden_tamper_and_missing_refused(draft):
 def test_cosine_is_report_only_and_never_decides(value):
     case = case_report()
     case["forced_cosines"][12] = value
-    result = target.compare_case(case, GOLDEN["cases"][0])
+    result = compare(case)
     steps = len(GOLDEN["cases"][0]["generated_ids"])
-    assert result["forced_top1_agreement_count"] == result["forced_steps"] == steps
+    assert result["forced_top1_agreement_count"] == result["forced_steps"] == steps and result["unstable_steps"] == 0
     assert result["report"]["minimum_logit_cosine"] == value
     assert "numeric_strict_gt_pass" not in result and "numeric_strict_gt_pass" not in result["report"]
     assert result["report"]["free_text_exact"] and result["report"]["free_token_ids_exact"]
@@ -197,31 +250,72 @@ def test_cosine_is_report_only_and_never_decides(value):
 
 def test_forced_top1_count_is_per_golden_step_and_ignores_free_arm():
     case = case_report(disagreements=3)
-    result = target.compare_case(case, GOLDEN["cases"][0])
+    result = compare(case)
     assert result["forced_top1_agreement_count"] == result["forced_steps"] - 3
     # Free-arm divergence changes report flags only, never the forced count.
     case["generated_ids"][0] += 1
+    case["free_outputs_per_capture"][0]["generated_ids"][0] += 1
     case["free_aligned_cosines"] = [1.0]
-    result = target.compare_case(case, GOLDEN["cases"][0])
+    result = compare(case)
     assert result["forced_top1_agreement_count"] == result["forced_steps"] - 3
     assert not result["report"]["free_token_ids_exact"]
+    assert result["report"]["free_exact_per_capture"] == [False, True, True]
+
+
+def test_two_of_three_mode_is_counted_and_null_is_a_miss():
+    """A 2-of-3 consensus token equal to the golden counts; a null step never does."""
+    case = case_report(disagreements=1, unstable=2)
+    result = compare(case)
+    assert result["unstable_steps"] == 2
+    assert result["forced_top1_agreement_count"] == result["forced_steps"] - 3
+    case = case_report(unstable=1)
+    result = compare(case)
+    assert result["forced_top1_agreement_count"] == result["forced_steps"] - 1 and result["unstable_steps"] == 1
+    # A golden step whose consensus is the golden token is counted even though one capture differed:
+    # the consensus array carries the mode, so the case is indistinguishable from unanimous agreement.
+    assert compare(case_report())["forced_top1_agreement_count"] == len(GOLDEN["cases"][0]["generated_ids"])
+
+
+def test_unstable_count_mismatch_refused():
+    case = case_report(unstable=2)
+    for claimed in (0, 1, 3, None, "2", 2.0):
+        with pytest.raises(ValueError, match="unstable-step count"):
+            target.compare_case(case, GOLDEN["cases"][0], claimed)
+    assert target.compare_case(case, GOLDEN["cases"][0], 2)["unstable_steps"] == 2
 
 
 def test_free_text_metric_independent_from_tokens():
     case = case_report()
     case["generated_text"] += " "
-    result = target.compare_case(case, GOLDEN["cases"][0])
+    case["free_outputs_per_capture"][0]["generated_text"] += " "
+    result = compare(case)
     assert result["forced_top1_agreement_count"] == result["forced_steps"]
     assert result["report"]["free_token_ids_exact"] and not result["report"]["free_text_exact"]
+
+
+def test_capture_one_must_lead_free_outputs_and_every_capture_is_validated():
+    case = case_report()
+    case["generated_text"] += " "
+    with pytest.raises(ValueError, match="capture 1 must lead"):
+        compare(case)
+    case = case_report()
+    case["free_outputs_per_capture"][2]["eos_token_id"] = 1
+    with pytest.raises(ValueError, match="EOS evidence mismatch \\(capture 3"):
+        compare(case)
+    case = case_report()
+    case["free_outputs_per_capture"].pop()
+    with pytest.raises(ValueError, match="free outputs per capture"):
+        compare(case)
 
 
 def test_no_cross_prefix_free_cosines():
     case = case_report()
     case["generated_ids"][0] += 1
+    case["free_outputs_per_capture"][0]["generated_ids"][0] += 1
     with pytest.raises(ValueError, match="step count"):
-        target.compare_case(case, GOLDEN["cases"][0])
+        compare(case)
     case["free_aligned_cosines"] = [1.0]
-    result = target.compare_case(case, GOLDEN["cases"][0])
+    result = compare(case)
     assert not result["report"]["free_token_ids_exact"]
 
 
@@ -229,7 +323,7 @@ def test_missing_forced_device_top1_field_refused():
     case = case_report()
     del case["forced_device_top1_token_ids"]
     with pytest.raises(ValueError, match="fields drift"):
-        target.compare_case(case, GOLDEN["cases"][0])
+        target.compare_case(case, GOLDEN["cases"][0], 0)
 
 
 @pytest.mark.parametrize("edit", [
@@ -241,12 +335,14 @@ def test_missing_forced_device_top1_field_refused():
     lambda ids: [130560] + ids[1:],
     lambda ids: [1.0] + ids[1:],
     lambda ids: None,
+    lambda ids: [None] * len(ids) + [None],
+    lambda ids: ["null"] + ids[1:],
 ])
 def test_forced_top1_count_or_type_drift_refused(edit):
     case = case_report()
     case["forced_device_top1_token_ids"] = edit(case["forced_device_top1_token_ids"])
     with pytest.raises(ValueError, match="forced device top-1"):
-        target.compare_case(case, GOLDEN["cases"][0])
+        target.compare_case(case, GOLDEN["cases"][0], 0)
 
 
 @pytest.mark.parametrize("field,value", [
@@ -256,7 +352,7 @@ def test_wrong_eos_or_input_identity_refused(field, value):
     case = case_report()
     case[field] = value
     with pytest.raises(ValueError):
-        target.compare_case(case, GOLDEN["cases"][0])
+        compare(case)
 
 
 @pytest.mark.parametrize("value", [float("nan"), float("inf"), True, None])
@@ -285,26 +381,89 @@ def test_available_record_cannot_hide_missing_om(draft):
 def test_completed_evidence_counts_forced_top1_and_binds_audit(monkeypatch):
     report, audit = comparison_report(), audit_receipt()
     context = synthetic_context(monkeypatch, report, audit)
-    passed, count, rows = target.completed_evidence(RELEASE, context, GOLDEN, {})
+    passed, count, rows, summary = target.completed_evidence(RELEASE, context, GOLDEN, {})
     assert passed is True and count == 365 and len(rows) == 11
     assert sum(row["forced_steps"] for row in rows) == 365
+    assert summary == {"consensus_k": 3, "per_capture_counts": [365, 365, 365], "min_count": 365, "max_count": 365,
+                       "unstable_steps_total": 0}
     report["cases"][0]["forced_cosines"][0] = 0.5  # cosine is reported, never gated
     report["cases"][1]["generated_text"] += "!"
+    report["cases"][1]["free_outputs_per_capture"][0]["generated_text"] += "!"
     assert target.completed_evidence(RELEASE, context, GOLDEN, {})[:2] == (True, 365)
     audit["comparison_sha256"] = "wrong"
     with pytest.raises(ValueError, match="audit binding"):
         target.completed_evidence(RELEASE, context, GOLDEN, {})
+    audit["comparison_sha256"] = "synthetic-report-test-only"
+    audit["source_receipt_sha256s"] = list(reversed(SOURCE_RECEIPTS))
+    with pytest.raises(ValueError, match="audit binding"):
+        target.completed_evidence(RELEASE, context, GOLDEN, {})
 
 
-@pytest.mark.parametrize("disagreements,count,expected", [
-    ((3,), 362, True), ((4,), 361, False), ((2, 1), 362, True), ((2, 2), 361, False),
-    ((0,), 365, True), ((1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1), 354, False),
+def test_per_capture_counts_consistency_is_reported_not_gated(monkeypatch):
+    """Per-capture counts are report data bound through the consensus block; min/max must be consistent."""
+    report = comparison_report(disagreements=(3,), per_capture_counts=[360, 363, 362])
+    context = synthetic_context(monkeypatch, report, audit_receipt())
+    passed, count, _rows, summary = target.completed_evidence(RELEASE, context, GOLDEN, {})
+    assert (passed, count) == (True, 362) and summary["per_capture_counts"] == [360, 363, 362]
+    assert (summary["min_count"], summary["max_count"]) == (360, 363)
+    for edit in ({"min_count": 361}, {"max_count": 362}, {"per_capture_counts": [360, 363]},
+                 {"per_capture_counts": [360, 363, 366]}, {"per_capture_counts": [360, 363, True]}):
+        broken = comparison_report(disagreements=(3,), per_capture_counts=[360, 363, 362])
+        broken["consensus"].update(edit)
+        with pytest.raises(ValueError, match="per-capture counts"):
+            target.completed_evidence(RELEASE, synthetic_context(monkeypatch, broken, audit_receipt()), GOLDEN, {})
+
+
+@pytest.mark.parametrize("edit,message", [
+    (lambda c: c.update(k=1), "consensus K/rule"),
+    (lambda c: c.update(k=2), "consensus K/rule"),
+    (lambda c: c.update(k=4), "consensus K/rule"),
+    (lambda c: c.update(rule="best of three"), "consensus K/rule"),
+    (lambda c: c.update(consensus_count=c["consensus_count"] + 1), "consensus count"),
+    (lambda c: c.update(consensus_count=c["consensus_count"] - 1), "consensus count claim"),
+    (lambda c: c.update(consensus_count=True), "consensus count type"),
+    (lambda c: c.update(unstable_steps_total=1), "unstable-step roster"),
+    (lambda c: c["per_case_unstable_steps"].__setitem__(0, 1), "unstable-step"),
+    (lambda c: c.update(source_audit_sha256s=["d" * 64] * 3), "source raw audits"),
+    (lambda c: c.update(source_receipt_sha256s=["1" * 64, "2" * 64]), "source receipts"),
+    (lambda c: c.update(source_portable_sha256s=["A" * 64, "b" * 64, "c" * 64]), "source portable"),
+    (lambda c: c.update(capture_boot_ids=["boot-1", "boot-2"]), "capture board/boot"),
+    (lambda c: c["capture_board"].update(boot_id="x"), "capture board: fields drift"),
+    (lambda c: c.pop("capture_board"), "consensus: fields drift"),
 ])
-def test_context_qualifies_at_362_and_fails_at_361(monkeypatch, disagreements, count, expected):
-    context = synthetic_context(monkeypatch, comparison_report(disagreements=disagreements), audit_receipt())
-    passed, measured, rows = target.completed_evidence(RELEASE, context, GOLDEN, {})
+def test_consensus_block_drift_refused(monkeypatch, edit, message):
+    report = comparison_report()
+    edit(report["consensus"])
+    context = synthetic_context(monkeypatch, report, audit_receipt())
+    with pytest.raises(ValueError, match=message):
+        target.completed_evidence(RELEASE, context, GOLDEN, {})
+
+
+def test_unstable_count_mismatch_between_block_and_cases_refused(monkeypatch):
+    report = comparison_report(unstable=(2,))
+    context = synthetic_context(monkeypatch, report, audit_receipt())
+    passed, count, rows, summary = target.completed_evidence(RELEASE, context, GOLDEN, {})
+    assert (passed, count, summary["unstable_steps_total"]) == (True, 363, 2) and rows[0]["unstable_steps"] == 2
+    report["consensus"]["per_case_unstable_steps"][0] = 1
+    report["consensus"]["unstable_steps_total"] = 1
+    with pytest.raises(ValueError, match="unstable-step count differs"):
+        target.completed_evidence(RELEASE, synthetic_context(monkeypatch, report, audit_receipt()), GOLDEN, {})
+
+
+@pytest.mark.parametrize("disagreements,unstable,count,expected", [
+    ((3,), (), 362, True), ((4,), (), 361, False), ((2, 1), (), 362, True), ((2, 2), (), 361, False),
+    ((0,), (), 365, True), ((1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1), (), 354, False),
+    ((), (3,), 362, True), ((), (4,), 361, False), ((2,), (1,), 362, True), ((2,), (2,), 361, False),
+    ((1, 1), (0, 1), 362, True), ((1, 1), (1, 1), 361, False),
+])
+def test_context_qualifies_at_362_and_fails_at_361(monkeypatch, disagreements, unstable, count, expected):
+    """Boundary on the consensus count: stable disagreements and unstable (null) steps both cost one."""
+    report = comparison_report(disagreements=disagreements, unstable=unstable)
+    context = synthetic_context(monkeypatch, report, audit_receipt())
+    passed, measured, rows, summary = target.completed_evidence(RELEASE, context, GOLDEN, {})
     assert (passed, measured) == (expected, count)
     assert sum(row["forced_top1_agreement_count"] for row in rows) == count
+    assert summary["unstable_steps_total"] == sum(unstable) == sum(row["unstable_steps"] for row in rows)
 
 
 def test_v1_comparison_evidence_refused(monkeypatch):
@@ -317,15 +476,39 @@ def test_v1_comparison_evidence_refused(monkeypatch):
         target.completed_evidence(RELEASE, context, GOLDEN, {})
 
 
-def test_v1_audit_receipt_refused_for_v2_comparison(monkeypatch):
-    audit = audit_receipt()
-    audit["schema"] = "camera-agent-context-audit.v1"
-    context = synthetic_context(monkeypatch, comparison_report(), audit)
-    with pytest.raises(ValueError, match="v1 audit receipt"):
+def test_v2_single_capture_comparison_refused_even_when_well_formed(monkeypatch):
+    """A v2 portable (one capture, 365 device ids) has no upgrade path into v2.1."""
+    report = comparison_report()
+    report["schema"] = "camera-agent-context-comparison.v2"
+    del report["consensus"]
+    for case in report["cases"]:
+        del case["free_outputs_per_capture"]
+    context = synthetic_context(monkeypatch, report, audit_receipt())
+    with pytest.raises(ValueError, match="v2 single-capture comparison is refused for v2.1"):
         target.completed_evidence(RELEASE, context, GOLDEN, {})
+    # Relabelling the schema string is not an upgrade path either: the consensus block is required.
+    report["schema"] = target.COMPARISON_SCHEMA
+    with pytest.raises(ValueError, match="comparison: fields drift"):
+        target.completed_evidence(RELEASE, synthetic_context(monkeypatch, report, audit_receipt()), GOLDEN, {})
 
 
-def completed_manifest(monkeypatch, tmp_path, disagreements, claims, qualified, completed=(8192,)):
+@pytest.mark.parametrize("schema,message", [
+    ("camera-agent-context-audit.v1", "v1 audit receipt"),
+    ("camera-agent-context-audit.v2", "v2 single-capture audit receipt"),
+])
+def test_v1_and_v2_audit_receipts_refused_for_v2_1_comparison(monkeypatch, schema, message):
+    audit = audit_receipt()
+    audit["schema"] = schema
+    context = synthetic_context(monkeypatch, comparison_report(), audit)
+    with pytest.raises(ValueError, match=message):
+        target.completed_evidence(RELEASE, context, GOLDEN, {})
+    audit = {"schema": schema, "status": "PASS_INDEPENDENT_AUDIT", "comparison_sha256": "synthetic-report-test-only"}
+    with pytest.raises(ValueError, match=message):
+        target.completed_evidence(RELEASE, synthetic_context(monkeypatch, comparison_report(), audit), GOLDEN, {})
+
+
+def completed_manifest(monkeypatch, tmp_path, disagreements, claims, qualified, completed=(8192,), unstable=None,
+                       capture_claims=None):
     """Whole-manifest validation with synthetic evidence; no dummy OM is written."""
     objects = {}
     manifest = json.loads(json.dumps(MANIFEST))
@@ -333,7 +516,8 @@ def completed_manifest(monkeypatch, tmp_path, disagreements, claims, qualified, 
         context = row["context_tokens"]
         if context not in completed:
             continue
-        report = comparison_report(context, "synthetic-test-only", disagreements[context])
+        report = comparison_report(context, "synthetic-test-only", disagreements[context],
+                                   () if unstable is None else unstable.get(context, ()))
         objects[f"evidence/ctx{context}/comparison.json"] = report
         objects[f"evidence/ctx{context}/independent-audit.json"] = audit_receipt(f"synthetic-report-{context}")
         row.update(camera_om_status="AVAILABLE", camera_om={
@@ -344,7 +528,9 @@ def completed_manifest(monkeypatch, tmp_path, disagreements, claims, qualified, 
                                "sha256": f"synthetic-report-{context}"},
                 "independent_audit": {"path": f"evidence/ctx{context}/independent-audit.json", "bytes": 1,
                                       "sha256": f"synthetic-audit-{context}"}},
-            qualified=qualified[context], forced_top1_agreement_count=claims[context])
+            qualified=qualified[context], forced_top1_agreement_count=claims[context],
+            per_capture_counts=(report["consensus"]["per_capture_counts"] if capture_claims is None
+                                else capture_claims[context]))
     manifest["qualified"] = all(row["qualified"] for row in manifest["contexts"])
     path = tmp_path / "manifest.json"
     path.write_text(json.dumps(manifest))
@@ -366,13 +552,31 @@ def test_manifest_count_claim_must_equal_recount(monkeypatch, tmp_path):
     result = target.validate(path, check_only=True)
     assert result["status"] == "VALID_UNQUALIFIED_MANIFEST" and result["qualified"] is False
     assert [r["forced_top1_agreement_count"] for r in result["contexts"]] == [362, None, None]
+    assert [r["per_capture_counts"] for r in result["contexts"]] == [[362, 362, 362], None, None]
     assert [r["qualified"] for r in result["contexts"]] == [True, False, False]
+    assert result["contexts"][0]["unstable_steps_total"] == 0 and result["contexts"][0]["consensus_k"] == 3
     with pytest.raises(ValueError, match="NOT_QUALIFIED"):
         target.validate(path)
     for claim, qualified in ((363, True), (361, True), (362, False), (361, False)):
         path = completed_manifest(monkeypatch, tmp_path, {8192: (3,)}, {8192: claim}, {8192: qualified})
         with pytest.raises(ValueError, match="agreement claim|context qualification"):
             target.validate(path, check_only=True)
+
+
+def test_manifest_per_capture_counts_claim_must_equal_consensus_block(monkeypatch, tmp_path):
+    for claim in ([365, 365, 365], [362, 362], None, [362, 362, 363]):
+        path = completed_manifest(monkeypatch, tmp_path, {8192: (3,)}, {8192: 362}, {8192: True},
+                                  capture_claims={8192: claim})
+        with pytest.raises(ValueError, match="per-capture count claim"):
+            target.validate(path, check_only=True)
+
+
+def test_unstable_steps_count_against_the_threshold_in_a_whole_manifest(monkeypatch, tmp_path):
+    path = completed_manifest(monkeypatch, tmp_path, {8192: (1,)}, {8192: 362}, {8192: True}, unstable={8192: (2,)})
+    result = target.validate(path, check_only=True)
+    assert result["contexts"][0]["forced_top1_agreement_count"] == 362 and result["contexts"][0]["unstable_steps_total"] == 2
+    path = completed_manifest(monkeypatch, tmp_path, {8192: (1,)}, {8192: 361}, {8192: False}, unstable={8192: (3,)})
+    assert target.validate(path, check_only=True)["contexts"][0]["qualified"] is False
 
 
 def test_one_flip_below_threshold_is_valid_but_unqualified(monkeypatch, tmp_path):
@@ -390,7 +594,7 @@ def test_all_three_contexts_at_threshold_qualify_release(monkeypatch, tmp_path):
     claims, qualified = {8192: 362, 10240: 362, 16384: 365}, {c: True for c in flips}
     path = completed_manifest(monkeypatch, tmp_path, flips, claims, qualified, completed=tuple(flips))
     result = target.validate(path)
-    assert result["status"] == "QUALIFIED_SHORT_PROMPT_CAMERA11_FORCED_TOP1_V2" and result["qualified"] is True
+    assert result["status"] == "QUALIFIED_SHORT_PROMPT_CAMERA11_FORCED_TOP1_V2_1_CONSENSUS3" and result["qualified"] is True
     assert [r["forced_top1_agreement_count"] for r in result["contexts"]] == [362, 362, 365]
     assert result["raw_logits_recomputed"] is False and result["camera_dispatch_allowed"] is False
     flips[16384] = (2, 2)
@@ -408,14 +612,21 @@ def test_eos_decision_is_a_counted_forced_step(monkeypatch, draft):
         assert ids[-1] in (1, 130073)  # golden ends with EOS
         ids[-1] = (ids[-1] + 7) % 130560
         eos_steps += 1
+    report["consensus"] = consensus_block(report["cases"])
     context = synthetic_context(monkeypatch, report, audit_receipt())
-    passed, count, rows = target.completed_evidence(Path("."), context, GOLDEN, {})
+    passed, count, rows, _ = target.completed_evidence(Path("."), context, GOLDEN, {})
     assert count == 365 - eos_steps == 361 and passed is False
     assert [r["forced_top1_agreement_count"] for r in rows][:4] == [len(GOLDEN["cases"][i]["generated_ids"]) - 1 for i in range(4)]
     report["cases"][3]["forced_device_top1_token_ids"][-1] = GOLDEN["cases"][3]["generated_ids"][-1]
+    report["consensus"] = consensus_block(report["cases"])
     context = synthetic_context(monkeypatch, report, audit_receipt())
-    passed, count, _ = target.completed_evidence(Path("."), context, GOLDEN, {})
+    passed, count, _, _ = target.completed_evidence(Path("."), context, GOLDEN, {})
     assert count == 362 and passed is True
+    # An unstable EOS decision (no 2-of-3 majority) is also a counted miss.
+    report["cases"][3]["forced_device_top1_token_ids"][-1] = None
+    report["consensus"] = consensus_block(report["cases"])
+    passed, count, _, summary = target.completed_evidence(Path("."), synthetic_context(monkeypatch, report, audit_receipt()), GOLDEN, {})
+    assert count == 361 and passed is False and summary["unstable_steps_total"] == 1
 
 
 def test_non_string_om_path_is_rejected_as_json(draft, capsys):

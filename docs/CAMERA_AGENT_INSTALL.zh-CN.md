@@ -50,10 +50,11 @@ macOS 将 `sha256sum -c SHA256SUMS` 换成 `shasum -a 256 -c SHA256SUMS`。
 tar 和解压目录需要额外同量空间。先在磁盘充足的主机完成全量检查。
 
 `--check-only` 接受如实记录的未达标结果，只检查文件和报告约束；它不执行推理，
-也不独立复算原始 logits。去掉该参数才要求三档全部通过 v2 发布门（每档 365 个强制
-top-1 决策中至少 362 个与 HF CPU FP32 golden 一致；cosine 仅报告）；如实交付的
+也不独立复算原始 logits。去掉该参数才要求三档全部通过 v2.1 发布门（K=3 次独立
+捕获、逐步 2-of-3 共识、不稳定步按不一致计；每档 365 个共识强制 top-1 决策中至少
+362 个与 HF CPU FP32 golden 一致；cosine 与各次捕获计数仅报告）；如实交付的
 未达标结果必须使该命令失败。不能通过修改 `qualified`、各档
-`forced_top1_agreement_count`、golden 或 SHA 来绕过。
+`forced_top1_agreement_count`、`per_capture_counts`、golden 或 SHA 来绕过。
 
 阅读 `payload/evidence/OUTPUT_COMPARISON.md` 可查看全部 11 条原始输入、CPU golden
 及三档 OM 自由输出。XML 保留原样，不做修复。原始完整 logits 留作单独证据；
@@ -182,8 +183,9 @@ CAMERA_MANIFEST_SHA256="$("$CAMERA_PYTHON" -c \
 
 camera11 是 822–826-token 的短提示词，不是 8K/10K/16K 原生历史。严格报告分别测
 自由生成、原始 CPU 强制前缀全部 365 步的完整词表 cosine，以及同前缀自由步骤。
-分叉后的不同前缀不作数值对照。v2 发布门只对每档 365 个强制前缀设备 top-1 决策
-设阈值（至少 362 个与 golden 贪心 token 一致）；cosine 与自由文本一致性仅报告。
+分叉后的不同前缀不作数值对照。v2.1 发布门只对每档 365 个强制前缀共识设备 top-1
+决策设阈值（三次独立捕获的 2-of-3 众数，全不同则为 null；至少 362 个与 golden 贪心
+token 一致）；cosine、各次捕获计数与自由文本一致性仅报告。
 合成非零 KV 的 C−1 运行检查不证明真实长历史精度。
 
 最终交付 CLI smoke 的状态将在完整三档审计和实际执行后写入交付证据。已测 strict

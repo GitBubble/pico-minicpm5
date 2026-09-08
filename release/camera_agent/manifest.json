@@ -1,5 +1,5 @@
 {
-  "schema": "camera-agent-release.v2",
+  "schema": "camera-agent-release.v2.1",
   "release": "camera_agent",
   "checkpoint_sha256": "ccdd9b95fb16c6d880c165a0bcaf3899210db38dda396762b5b452fef648af8e",
   "qualification_scope": "short_prompt_camera11_on_context_configuration",
@@ -11,7 +11,7 @@
     "sha256": "d135a7f822197a55c3e0cd6044293f51dbf5ae9f5e6f5f05f5acd3c92e15720c"
   },
   "gate": {
-    "id": "forced_top1_agreement.v2",
+    "id": "forced_top1_agreement.v2.1",
     "criterion": "forced_top1_agreement_count",
     "operator": ">=",
     "threshold": 362,
@@ -20,13 +20,19 @@
     "numeric_mode": "forced",
     "include_eos_decision": true,
     "same_full_input_prefix_required": true,
+    "consensus": {
+      "k": 3,
+      "rule": "per-step mode of K independent captures; a step without a 2-of-K majority is null and counts as a disagreement"
+    },
     "report_only": [
       "forced_cosines",
       "free_aligned_cosines",
       "free_text_exact",
       "free_token_ids_exact",
       "free_eos_exact",
-      "free_finish_reason_exact"
+      "free_finish_reason_exact",
+      "free_outputs_per_capture",
+      "per_capture_counts"
     ]
   },
   "contexts": [
@@ -38,7 +44,9 @@
       "test_evidence": null,
       "qualified": false,
       "forced_top1_agreement_count": null,
-      "forced_top1_threshold": 362
+      "forced_top1_threshold": 362,
+      "consensus_k": 3,
+      "per_capture_counts": null
     },
     {
       "context_tokens": 10240,
@@ -48,7 +56,9 @@
       "test_evidence": null,
       "qualified": false,
       "forced_top1_agreement_count": null,
-      "forced_top1_threshold": 362
+      "forced_top1_threshold": 362,
+      "consensus_k": 3,
+      "per_capture_counts": null
     },
     {
       "context_tokens": 16384,
@@ -58,7 +68,9 @@
       "test_evidence": null,
       "qualified": false,
       "forced_top1_agreement_count": null,
-      "forced_top1_threshold": 362
+      "forced_top1_threshold": 362,
+      "consensus_k": 3,
+      "per_capture_counts": null
     }
   ]
 }

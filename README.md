@@ -19,23 +19,29 @@ These first-generation decode baselines do not yet carry the previous 1K
 decode's 16-layer Tier-0 V-cache profile; they are not its optimized long-context
 equivalent.
 
-| Decode capacity | Local G03/p826 final-hidden cosine | Forced top-1 agreement (v2 gate: ≥362/365) | Full camera11 board comparison (pre-v2 strict rule, report-only) |
+| Decode capacity | Local G03/p826 final-hidden cosine | Forced top-1 agreement (v2.1 gate: K=3 consensus ≥362/365) | Full camera11 board comparison (pre-v2 strict rule, report-only) |
 |---|---:|---:|---|
-| 8192 | 0.998859350 | 357/365 (Euler Pi, cross-board reference only) | FAIL: min 0.983660102; free exact 4/11; strict 0/11 |
-| 10240 | 0.998954534 | 360/365 (Euler Pi, cross-board reference only) | FAIL: min 0.975047415; free exact 6/11; strict 2/11 |
-| 16384 | 0.999001751 | not captured | Interrupted by host network loss during G07; incomplete, not qualified |
+| 8192 | 0.998859350 | 357/365 (Euler Pi, single capture, cross-board reference only; target-board K=3 consensus pending) | FAIL: min 0.983660102; free exact 4/11; strict 0/11 |
+| 10240 | 0.998954534 | 360/365 (Euler Pi, single capture, cross-board reference only; target-board K=3 consensus pending) | FAIL: min 0.975047415; free exact 6/11; strict 2/11 |
+| 16384 | 0.999001751 | not captured (target-board K=3 consensus pending) | Interrupted by host network loss during G07; incomplete, not qualified |
 
 The local numbers are **one short-state, CPU-cache-seeded libinstsim decode**,
 not full-vocabulary or accumulated-trajectory accuracy. The release gate is
-**v2 (`forced_top1_agreement.v2`, manifest schema `camera-agent-release.v2`)**:
-against the original HF CPU FP32 golden and all 11 original prompts, each
-context configuration must have at least 362 of its 365 forced-prefix device
-top-1 decisions (EOS decision included) agree with the golden greedy token.
-Full-vocabulary cosines and free-generation text/token/EOS/finish-reason
-exactness are reported, not gated; the pre-v2 strict column above is kept as a
-report. The Euler Pi counts are read from the sealed 2026-09-06 captures under
-the v2 rule and are cross-board reference evidence only, never release inputs:
-release evidence must be captured on the target board. Real filled-length
+**v2.1 (`forced_top1_agreement.v2.1`, manifest schema
+`camera-agent-release.v2.1`, K=3 consensus)**: against the original HF CPU
+FP32 golden and all 11 original prompts, each context configuration is
+captured three independent times on the target board; at each of the 365
+forced-prefix decisions (EOS decision included) the consensus device top-1 is
+the 2-of-3 majority, or null when all three captures differ (an unstable step,
+counted as a disagreement); at least 362 consensus decisions must equal the
+golden greedy token. The consensus exists because the target board's Vector
+datapath is not bit-repeatable (see the delivery evidence's known issue).
+Full-vocabulary cosines, each capture's own count and free-generation
+text/token/EOS/finish-reason exactness are reported, not gated; the pre-v2
+strict column above is kept as a report. The Euler Pi counts are single
+captures read from the sealed 2026-09-06 evidence under the v2 count and are
+cross-board reference evidence only, never release inputs: release evidence
+must be a K=3 consensus captured on the target board. Real filled-length
 history remains untested. See [delivery evidence](release/camera_agent/README.md),
 including the [open question to the customer](release/camera_agent/README.md#question-for-the-customer--向客户的问题)
 about the training-time tool contract; completed but unqualified development

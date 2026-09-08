@@ -62,11 +62,13 @@ sufficient disk space first.
 `--check-only` accepts honestly reported results that do not meet the quality
 gate. It checks file and report contracts only: it neither runs inference nor
 independently recomputes raw logits. Omit this option to require all three
-configurations to pass the v2 release gate (at least 362 of the 365 forced
-top-1 decisions per configuration agree with the HF CPU FP32 golden; cosines
-are report-only). An honestly delivered unqualified result must cause that
-command to fail. Do not bypass it by editing `qualified`, the per-context
-`forced_top1_agreement_count`, the golden or SHA values.
+configurations to pass the v2.1 release gate (K=3 independent captures,
+per-step 2-of-3 consensus, unstable steps count as disagreement; at least 362
+of the 365 consensus forced top-1 decisions per configuration agree with the
+HF CPU FP32 golden; cosines and per-capture counts are report-only). An
+honestly delivered unqualified result must cause that command to fail. Do not
+bypass it by editing `qualified`, the per-context
+`forced_top1_agreement_count`, `per_capture_counts`, the golden or SHA values.
 
 Read `payload/evidence/OUTPUT_COMPARISON.md` to inspect all 11 original inputs,
 the CPU golden and free-running OM outputs from all three configurations.
@@ -219,9 +221,11 @@ camera11 uses 822–826-token short prompts, not native 8K/10K/16K histories.
 The strict reports separately cover free generation, full-vocabulary cosine
 for all 365 original CPU forced-prefix decisions, and free decisions sharing
 the same prefix. Different prefixes after divergence are not compared
-numerically. Under release gate v2 only the 365 forced-prefix device top-1
-decisions per configuration are gated (at least 362 must agree with the golden
-greedy token); cosines and free-text exactness are reported. A C−1 execution
+numerically. Under release gate v2.1 only the 365 forced-prefix consensus
+device top-1 decisions per configuration are gated (the 2-of-3 majority of
+three independent captures, null when all differ; at least 362 must agree with
+the golden greedy token); cosines, per-capture counts and free-text exactness
+are reported. A C−1 execution
 check with synthetic nonzero KV does not establish real long-history accuracy.
 
 The final delivery CLI smoke-test status will be recorded in the delivery

@@ -4,6 +4,30 @@
 
 ## Unreleased
 
+### camera_agent: release gate v2.1 (K=3 consensus)
+
+- Release gate v2.1 (`camera-agent-release.v2.1`, gate
+  `forced_top1_agreement.v2.1`) supersedes v2 without relaxing it: the
+  threshold (>= 362 of 365 forced-prefix decisions, EOS included) and the HF
+  CPU FP32 golden reference stay, but the evidence per context becomes **K=3
+  independent captures on the target board with a per-step 2-of-3 consensus;
+  a step without a majority is null and counts as a disagreement**. The
+  comparison schema `camera-agent-context-comparison.v2.1` adds a `consensus`
+  block (k, rule, the three source portable/receipt/audit SHAs, per-capture
+  counts, consensus count, unstable steps, capture board and boot ids) and
+  `free_outputs_per_capture` per case; the receipt schema
+  `camera-agent-context-audit.v2.1` (`PASS_CONSENSUS_OF_3_INDEPENDENT_AUDITS`)
+  binds the three source receipts; manifest rows gain `consensus_k: 3` and
+  `per_capture_counts`. v1 and v2 (single-capture) manifests, comparisons and
+  receipts are refused with no upgrade path.
+- Reason (user ruling 2026-09-08): the Orange Pi Ai Fly board's Vector datapath
+  is not bit-repeatable on the same input (lane-15 non-determinism, first
+  divergence in the layer-6 attention probability). It is recorded as a known
+  issue in `release/camera_agent/README.md`; a vendor report is being written
+  in the gate working directory.
+- The Euler Pi 8K/10K captures remain single-capture cross-board reference
+  (357/365, 360/365 under the v2 count); they cannot form a v2.1 consensus.
+
 ### camera_agent: release gate v2 (forced top-1 agreement)
 
 - Release gate v2 (`camera-agent-release.v2`, gate `forced_top1_agreement.v2`):

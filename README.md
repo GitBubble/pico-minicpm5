@@ -21,9 +21,15 @@ equivalent.
 
 | Decode capacity | Local G03/p826 final-hidden cosine | v3 gate: one target-board capture ≥362/365 | Euler Pi cross-board reference (single capture, read under the v2 count) | Same Euler Pi captures under the retired pre-v2 strict11 rule (report-only) |
 |---|---:|---:|---:|---|
-| 8192 | 0.998859350 | pending (no target-board captures yet) | 357/365 | below the retired strict rule: min 0.983660102; free exact 4/11; strict 0/11 |
-| 10240 | 0.998954534 | pending (no target-board captures yet) | 360/365 | below the retired strict rule: min 0.975047415; free exact 6/11; strict 2/11 |
-| 16384 | 0.999001751 | pending (no target-board captures yet) | not captured | Interrupted by host network loss during G07; incomplete, not qualified |
+| 8192 | 0.998859350 | **353/365** — not qualified | 357/365 | below the retired strict rule: min 0.983660102; free exact 4/11; strict 0/11 |
+| 10240 | 0.998954534 | **358/365** — not qualified | 360/365 | below the retired strict rule: min 0.975047415; free exact 6/11; strict 2/11 |
+| 16384 | 0.999001751 | **353/365** — not qualified | not captured | Interrupted by host network loss during G07; incomplete, not qualified |
+
+The v3 column is the 2026-09-08 Orange Pi Ai Fly campaign: one independently
+raw-audited capture per configuration, each below the 362/365 threshold, so the
+published payload is honestly **unqualified** (`qualified: false`). Each count is
+one sample of a board characterized as non-deterministic; re-capturing may return
+a different count. See the release gate section and the known issue below.
 
 The two right-hand columns are two reads of the **same** 2026-09-06 Euler Pi
 captures, and neither is a v3 gate result: that board is a **cross-board

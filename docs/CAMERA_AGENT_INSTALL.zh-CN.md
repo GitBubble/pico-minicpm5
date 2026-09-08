@@ -50,11 +50,17 @@ macOS 将 `sha256sum -c SHA256SUMS` 换成 `shasum -a 256 -c SHA256SUMS`。
 tar 和解压目录需要额外同量空间。先在磁盘充足的主机完成全量检查。
 
 `--check-only` 接受如实记录的未达标结果，只检查文件和报告约束；它不执行推理，
-也不独立复算原始 logits。去掉该参数才要求三档全部通过 v2.1 发布门（K=3 次独立
-捕获、逐步 2-of-3 共识、不稳定步按不一致计；每档 365 个共识强制 top-1 决策中至少
-362 个与 HF CPU FP32 golden 一致；cosine 与各次捕获计数仅报告）；如实交付的
-未达标结果必须使该命令失败。不能通过修改 `qualified`、各档
-`forced_top1_agreement_count`、`per_capture_counts`、golden 或 SHA 来绕过。
+也不独立复算原始 logits。去掉该参数才要求三档全部通过 v3 发布门（每档在目标板
+**捕获一次**并经独立原始审计；该次捕获 365 个强制 top-1 决策中至少 362 个与
+HF CPU FP32 golden 一致；cosine 与自由文本一致性仅报告）；如实交付的未达标结果
+必须使该命令失败。不能通过修改 `qualified`、各档 `forced_top1_agreement_count`、
+`capture_board`、`capture_boot_id`、golden 或 SHA 来绕过，也不能删除或改写门记录
+中的 `single_capture_sampling_caveat` 块——校验器要求该块逐字存在。
+
+**引用计数前先读这条 caveat。** 目标板已被表征为非确定性（见交付证据中的已知
+问题）。每档只捕获一次是 2026-09-08 的用户裁定，因此每档的
+`forced_top1_agreement_count` 是一台逐步决策会在重跑间变化的设备上的**一次采样**，
+不是可复现的数字。校验器在每次判定结果中都会一并打印该 caveat 块。
 
 阅读 `payload/evidence/OUTPUT_COMPARISON.md` 可查看全部 11 条原始输入、CPU golden
 及三档 OM 自由输出。XML 保留原样，不做修复。原始完整 logits 留作单独证据；
@@ -83,14 +89,14 @@ payload/
 release manifest 检查，但下一节的 deployment admission 会验证所选七个角色。
 每次只加载一个 decode，加同一份 prefill1024 和 head，不同时加载三个 decode。
 
-**v2.1 认证轮次**（K=3 共识，2026-09-08）的目标板是 **Orange Pi AI Fly（Hi3403 /
+**v3 认证轮次**（每档一次捕获，2026-09-08）的目标板是 **Orange Pi AI Fly（Hi3403 /
 SS928V100，内核 `6.6.86-hi3403`，Pegasus 社区运行时）**，machine_id `a3855d88…`、
 hostname `orangepiaifly`、设备树型号 `Orange Pi Ai Fly eMMC`。发布证据与校验器的
 目标板绑定只指该板；其他板、内核或运行时不因此获得资格。
 
 *历史记录（2026-09-06，已不再作为认证证据）：*早期 strict11 捕获环境为 EulerPi-A /
-SS928V100 / Linux 4.19.90 商业 SDK。该批捕获仅作跨板参照读数保留（按 v2 单次捕获
-口径 357/365、360/365），不能构成 v2.1 共识。
+SS928V100 / Linux 4.19.90 商业 SDK。该批捕获仅作跨板参照读数保留（按 v2 口径
+357/365、360/365），永远不作为发布证据。
 
 需要 Python 3.10+、兼容的 `tokenizers`、Jinja2 及 MarkupSafe；两轮均使用
 tokenizers 0.23.1、Jinja2 3.1.6。预装匹配板端 Python ABI/glibc 的包；
@@ -191,9 +197,9 @@ CAMERA_MANIFEST_SHA256="$("$CAMERA_PYTHON" -c \
 
 camera11 是 822–826-token 的短提示词，不是 8K/10K/16K 原生历史。严格报告分别测
 自由生成、原始 CPU 强制前缀全部 365 步的完整词表 cosine，以及同前缀自由步骤。
-分叉后的不同前缀不作数值对照。v2.1 发布门只对每档 365 个强制前缀共识设备 top-1
-决策设阈值（三次独立捕获的 2-of-3 众数，全不同则为 null；至少 362 个与 golden 贪心
-token 一致）；cosine、各次捕获计数与自由文本一致性仅报告。
+分叉后的不同前缀不作数值对照。v3 发布门只对每档那一次已审计捕获的 365 个强制前缀
+设备 top-1 决策设阈值（至少 362 个与 golden 贪心 token 一致）；cosine 与自由文本
+一致性仅报告。该计数是一台被表征为非确定性的板子上的一次采样，不是可复现的数字。
 合成非零 KV 的 C−1 运行检查不证明真实长历史精度。
 
 最终交付 CLI smoke 的状态将在完整三档审计和实际执行后写入交付证据。已测 strict

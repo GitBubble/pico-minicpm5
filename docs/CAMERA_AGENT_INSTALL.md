@@ -62,13 +62,22 @@ sufficient disk space first.
 `--check-only` accepts honestly reported results that do not meet the quality
 gate. It checks file and report contracts only: it neither runs inference nor
 independently recomputes raw logits. Omit this option to require all three
-configurations to pass the v2.1 release gate (K=3 independent captures,
-per-step 2-of-3 consensus, unstable steps count as disagreement; at least 362
-of the 365 consensus forced top-1 decisions per configuration agree with the
-HF CPU FP32 golden; cosines and per-capture counts are report-only). An
-honestly delivered unqualified result must cause that command to fail. Do not
-bypass it by editing `qualified`, the per-context
-`forced_top1_agreement_count`, `per_capture_counts`, the golden or SHA values.
+configurations to pass the v3 release gate (ONE independently raw-audited
+target-board capture per configuration; at least 362 of that capture's 365
+forced top-1 decisions agree with the HF CPU FP32 golden; cosines and free-text
+exactness are report-only). An honestly delivered unqualified result must cause
+that command to fail. Do not bypass it by editing `qualified`, the per-context
+`forced_top1_agreement_count`, `capture_board`, `capture_boot_id`, the golden or
+SHA values, and do not remove or re-word the gate's
+`single_capture_sampling_caveat` block — the validator refuses a manifest
+without it, verbatim.
+
+**Read the caveat before you quote a count.** The target board is characterized
+non-deterministic (see the known issue in the delivery evidence). One capture
+per context is the 2026-09-08 user ruling, so each configuration's
+`forced_top1_agreement_count` is **one sample** of a device whose per-step
+decisions vary between runs, not a reproducible number. The validator prints
+the caveat block alongside every verdict.
 
 Read `payload/evidence/OUTPUT_COMPARISON.md` to inspect all 11 original inputs,
 the CPU golden and free-running OM outputs from all three configurations.
@@ -102,8 +111,8 @@ admission in the next section verifies the seven selected artifact roles.
 Only one decode is loaded at a time, together with the same prefill1024 and
 head; the three decode models are not loaded simultaneously.
 
-The **v2.1 qualification campaign** (K=3 consensus, 2026-09-08) runs on the
-target board **Orange Pi AI Fly (Hi3403 / SS928V100, kernel `6.6.86-hi3403`,
+The **v3 qualification campaign** (one capture per context, 2026-09-08) runs on
+the target board **Orange Pi AI Fly (Hi3403 / SS928V100, kernel `6.6.86-hi3403`,
 Pegasus community runtime)**, machine_id `a3855d88…`, hostname `orangepiaifly`,
 device-tree model `Orange Pi Ai Fly eMMC`. The release evidence and the
 validator's target-board pin refer to that board only; results on other boards,
@@ -112,8 +121,7 @@ kernels or runtimes are not qualified by it.
 *Historical (2026-09-06, superseded as qualification evidence):* the earlier
 strict11 captures ran on EulerPi-A / SS928V100 / Linux 4.19.90 with the
 commercial SDK. Those captures are kept as cross-board reference reads only
-(357/365 and 360/365 under the v2 single-capture count) and cannot form a v2.1
-consensus.
+(357/365 and 360/365 under the v2 count) and are never release evidence.
 
 Python 3.10+ and compatible `tokenizers`, Jinja2 and MarkupSafe packages are
 required; both campaigns used tokenizers 0.23.1 and Jinja2 3.1.6. Preinstall
@@ -232,11 +240,11 @@ camera11 uses 822–826-token short prompts, not native 8K/10K/16K histories.
 The strict reports separately cover free generation, full-vocabulary cosine
 for all 365 original CPU forced-prefix decisions, and free decisions sharing
 the same prefix. Different prefixes after divergence are not compared
-numerically. Under release gate v2.1 only the 365 forced-prefix consensus
-device top-1 decisions per configuration are gated (the 2-of-3 majority of
-three independent captures, null when all differ; at least 362 must agree with
-the golden greedy token); cosines, per-capture counts and free-text exactness
-are reported. A C−1 execution
+numerically. Under release gate v3 only the 365 forced-prefix device top-1
+decisions of the configuration's one audited capture are gated (at least 362
+must agree with the golden greedy token); cosines and free-text exactness are
+reported. That count is one sample of a board characterized non-deterministic,
+not a reproducible number. A C−1 execution
 check with synthetic nonzero KV does not establish real long-history accuracy.
 
 The final delivery CLI smoke-test status will be recorded in the delivery

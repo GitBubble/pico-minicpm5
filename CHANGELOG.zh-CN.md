@@ -4,7 +4,43 @@
 
 ## Unreleased
 
-### camera_agent：发布门 v2.1（K=3 共识）
+### camera_agent：发布门 v3（每档一次捕获）
+
+- 发布门 v3（`camera-agent-release.v3`，门 `forced_top1_agreement.v3`，比较
+  `camera-agent-context-comparison.v3`，回执 `camera-agent-context-audit.v3` /
+  `PASS_INDEPENDENT_RAW_AUDIT`）**取代** K=3 共识门 v2.1。用户裁定 2026-09-08：
+  每档测一次就够（「不用测2次，一次够了」）。阈值（365 个强制前缀决策中 ≥362，
+  含 EOS）与 HF CPU FP32 golden 参照不变，每档证据改为**目标板上一次完整 strict11
+  捕获，并经独立原始审计**。v2.1 是被替换而不是被绕过：把一次捕获塞进一个写着
+  “三次独立捕获的共识”的 schema 属于虚假标注，因此共识词汇被整体移除，v1、v2
+  **和** v2.1 的 manifest、比较与回执各自按名拒绝，均无升级路径。
+- 比较中的 `consensus` 块由 `capture` 块取代（`board`、`boot_id`、
+  `board_report_sha256`、`board_output_root_sha256`、`bench_lock_tag`、
+  `raw_audit_sha256`），并新增投影工具自报的 `forced_top1_agreement_count`，由
+  校验器重新计数核对；回执绑定同一个 `capture` 块，从而写明审计的是**哪一次**板端
+  捕获。case 去掉 `free_outputs_per_capture`；`forced_device_top1_token_ids` 恢复为
+  单次捕获的决策，恒为整数，不再有 `null` 不稳定步。manifest 各档去掉
+  `consensus_k` / `per_capture_counts`，新增 `capture_board` / `capture_boot_id`。
+- **强制的诚实字段。**门记录带 `single_capture_sampling_caveat` 块
+  （`evidence_captures_per_context: 1`、`device_repeatability:
+  "characterized non-deterministic"`、变化的是什么、`count_is_one_sample: true`、
+  可复现性声明，以及三份钉住的表征工件及其字节数与 SHA-256）。校验器拒绝删除或
+  改动该块的 manifest，并在自身判定结果中重复输出：单次捕获的
+  `forced_top1_agreement_count` 是一台逐步决策会在重跑间变化的设备上的**一次采样**，
+  绝不是可复现的数字。
+- **当日经过如实记录，不作隐藏。** K=3 共识门 v2.1 于 2026-09-08 完成设计、实现、
+  测试与文档，并在**当日**依用户裁定（每档测一次就够）被 v3 取代。v2.1 从未发布过
+  任何 payload，也从未在目标板上采集过 v2.1 证据。下方 v2.1 条目原样保留作为历史；
+  K=3 共识投影工具本身仍留在 gate 工作目录中、不在发布路径上，以备将来确需重复捕获
+  时使用。它做不到的是把一次捕获伪装成三次——这正是 v3 选择替换而非沿用其 schema
+  的原因。
+- 上一轮的加固全部保留：目标板身份钉在第三方实际运行的校验器里；boot id 只记录
+  不绑定；任何失败都遵守单行 REJECTED JSON 契约（KeyboardInterrupt 与 SystemExit
+  仍然向上抛出）；非字符串 OM 路径防护、`long_history_status: NOT_TESTED` 与
+  `camera_dispatch_allowed: false` 不变；`--check-only` 仍接受结构合法的未达标
+  manifest，默认仍拒绝。
+
+### camera_agent：发布门 v2.1（K=3 共识，已被 v3 取代）
 
 - 发布门 v2.1（`camera-agent-release.v2.1`，门 `forced_top1_agreement.v2.1`）取代
   v2 但不放宽：阈值（365 个强制前缀决策、含 EOS，≥362）与 HF CPU FP32 golden 参照

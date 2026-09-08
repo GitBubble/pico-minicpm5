@@ -6,10 +6,10 @@ records all three configurations as `MISSING_CAMERA_OM` / `NOT_TESTED`: it has
 not yet been populated with the external lab artifacts. This is template status,
 not the current testing status: all three initial camera decodes exist; the
 Euler Pi 8K/10K strict11 captures (2026-09-06) read 357/365 and 360/365 under
-the v2 forced top-1 count (single captures) and are cross-board reference only;
-16K was interrupted by host network loss during G07. Release evidence is now
-a K=3 consensus of three independent target-board captures per context (gate
-v2.1 below). See the opening README for measured results. No camera OM, checkpoint weights,
+the v2 forced top-1 count and are cross-board reference only;
+16K was interrupted by host network loss during G07. Release evidence is
+ONE independently raw-audited target-board capture per context (gate
+v3 below). See the opening README for measured results. No camera OM, checkpoint weights,
 SDK libraries, board credentials or hardware-control permission is included.
 
 `cpu_short_prompt_golden.json` preserves all 11 user prompts, their original
@@ -50,39 +50,89 @@ comparison must also carry a hash-bound independent numeric-audit receipt. That
 audit must be produced by an actual separate audit, never fabricated or treated
 as a substitute for one.
 
-## Release gate v2.1 (`forced_top1_agreement.v2.1`, K=3 consensus)
+## Release gate v3 (`forced_top1_agreement.v3`, one capture per context)
 
-Manifest schema `camera-agent-release.v2.1`; comparison schema
-`camera-agent-context-comparison.v2.1`; audit receipt schema
-`camera-agent-context-audit.v2.1`. **Rule: K=3 independent captures, per-step
-2-of-3 consensus; unstable steps count as disagreement.** For each context
-configuration the evidence is three independent complete captures on the
-target board, each with its own independent raw audit. At every one of the
-365 golden generation steps (EOS decisions included) the consensus decision is
-the mode of the three device top-1 decisions when at least two agree, otherwise
-`null` (unstable). The validator counts how many consensus decisions equal the
-golden `generated_ids` — a `null` never counts — and the configuration
-qualifies when the count is **>= 362**. The count is summed over the 11 cases
-per configuration, not judged per case. Each capture's own count
-(`per_capture_counts`), cosines and free-text / token / EOS / finish-reason
-exactness (for every capture) are validated structurally and reported; they
-never decide qualification. The manifest's per-context
-`forced_top1_agreement_count` and `per_capture_counts` must equal the
-comparison's consensus block and its recount, and `qualified` must follow it.
+Manifest schema `camera-agent-release.v3`; comparison schema
+`camera-agent-context-comparison.v3`; audit receipt schema
+`camera-agent-context-audit.v3`. **Rule: ONE independently raw-audited capture
+per context configuration.** The evidence for a context is a single complete
+strict11 capture on the target board, raw-audited by the Orange-lane auditor
+and projected to a portable comparison carrying the 365 per-step device top-1
+decisions. At every one of the 365 golden generation steps (EOS decisions
+included) the validator compares that decision with the golden
+`generated_ids`, and the configuration qualifies when at least **362** agree.
+The count is summed over the 11 cases per configuration, not judged per case.
+Cosines and free-text / token / EOS / finish-reason exactness are validated
+structurally and reported; they never decide qualification. The manifest's
+per-context `forced_top1_agreement_count` must equal the comparison's own
+claim and the validator's recount, `capture_board` / `capture_boot_id` must
+equal the capture the comparison records, and `qualified` must follow the
+count.
 
-Why a consensus (user ruling 2026-09-08): the target board's Vector datapath
-is not bit-repeatable on the same input — the same decode returns one of a few
-byte patterns from lane 15 of a Vector reduction, so a single strict11 capture
-can flip boundary decisions either way. The v2 single-capture gate is
-therefore superseded, not relaxed: the threshold and the reference stay, and
-the estimator becomes the majority of three independent captures. See the
-known issue below.
+One capture, and what that costs (user ruling 2026-09-08, 「不用测2次，一次够了」):
+the earlier K=3 consensus gate v2.1 is **replaced, not bypassed**. Shipping one
+capture inside a schema that says "consensus of 3 independent captures" would
+be false labelling, so the consensus vocabulary is gone from the shipped record
+and v2.1 evidence is refused. What does not go away is the reason v2.1 existed:
+the target board is **characterized non-deterministic**, so a single capture's
+count is **one sample of a distribution**, not a reproducible number.
 
-v1 and v2 manifests, comparisons and receipts are refused with no upgrade path:
-v1 evidence carries no per-step device decisions, and a v2 single-capture
-projection cannot be re-labelled as a consensus — it must be one of three
-captures projected by `consensus_strict_camera11_context.py` (gate working
-directory), which also writes the consensus receipt.
+**Each context ships exactly ONE capture, and that capture's count is a single
+sample of a device characterized as non-deterministic.** The same fixed-input
+decode does not return byte-identical results on the Orange Pi Ai Fly board. The
+Phase-1 characterization measured what varies and by how much: in the layer-6
+attention Vector stage upstream of the softmax (`L6_scale` or `L6_mask_add`),
+**every drifting element has index ≡ 15 (mod 16)** — the last lane of each
+16-element group — and flips by **exactly ±1 code**, on all 16 rows
+(2 channels × 8 heads), on byte-identical input. The Cube MatMul output feeding
+that stage is byte-stable (153/153 exact pairs over 18 decodes); the softmax
+output and the layer hidden state are not (53–54 distinct hidden patterns over
+54 decodes). One ±1 code at a near-tie step can move that step's top-1, so
+re-running the same capture on the same board with the same inputs may return a
+different `forced_top1_agreement_count`. Those measurements are pinned in
+`reports/orangepi-l6-repeatability-phase1-verdict-r1-20260908.json` (11185 B,
+`23f172f9…`), `reports/orangepi-l6-phase1b-d1-r1-20260908.json` (28759 B,
+`44b68bb4…`) and `ORANGEPI_LANE15_VECTOR_NONDETERMINISM_REPORT_20260908.md`
+(67309 B, `d55dcbe7…`) — full digests in the known-issue table below.
+
+Every v3 gate record therefore carries a `single_capture_sampling_caveat`
+block — `evidence_captures_per_context: 1`, `device_repeatability:
+"characterized non-deterministic"`, what varies, `count_is_one_sample: true`, a
+reproducibility statement, and the three pinned characterization artifacts with
+their sizes and SHA-256 — and the validator refuses a manifest that omits it or
+edits a single character of it. Its `reproducibility` field reads, literally:
+
+```text
+forced_top1_agreement_count is ONE SAMPLE of a non-deterministic device, not a reproducible number: re-running the same capture on the same board with the same inputs may return a different count. Never quote it as reproducible.
+```
+
+The validator also repeats the whole block in its own verdict JSON, so the
+count cannot be read anywhere without it. Never quote the count as reproducible.
+
+### Evidence roster
+
+Per context configuration the release ships exactly two evidence files, both
+recorded in that context's manifest row as `{path, bytes, sha256}` records under
+`test_evidence`:
+
+| role | schema / status | what it holds |
+|---|---|---|
+| `comparison` | `camera-agent-context-comparison.v3` | the portable projection of the one target-board capture: identity fields, the 11 ordered cases with all 365 per-step device top-1 decisions, the `capture` block, and `forced_top1_agreement_count` |
+| `independent_audit` | `camera-agent-context-audit.v3` / `PASS_INDEPENDENT_RAW_AUDIT` | the hash-bound receipt of the independent raw audit of that same capture: `comparison_sha256` plus a `capture` block equal to the comparison's, field for field |
+
+Three contexts × one capture each = three comparisons and three receipts for the
+whole release. Deliberately **not** shipped: the raw board-side capture data,
+the camera OM, checkpoint weights, SDK libraries, board credentials, and the
+three characterization artifacts behind the sampling caveat — those stay in the
+gate working directory and are pinned here by size and digest, so the caveat
+remains a claim a reader can go and check rather than a file we hand over.
+
+v1, v2 and v2.1 manifests, comparisons and receipts are each refused by name
+with no upgrade path: v1 carries no per-step device decisions; v2 pins no
+capture board and carries no sampling caveat; v2.1's per-step values are a
+2-of-3 mode of three captures (with `null` unstable steps), which is not one
+capture's decisions. A v3 comparison must be projected from a target-board
+capture by the v3 projector, which also writes the v3 receipt.
 
 ## Filling real evidence later
 
@@ -97,67 +147,51 @@ camera decode OM. It may remain `NOT_TESTED` with null `test_evidence`. After
 real testing set `test_status` to `COMPLETED`; `test_evidence` contains file
 records named `comparison` and `independent_audit`.
 
-The comparison JSON schema is `camera-agent-context-comparison.v2.1`, with
+The comparison JSON schema is `camera-agent-context-comparison.v3`, with
 exactly `schema`, `completed: true`, `context_tokens`, `checkpoint_sha256`,
 `golden_sha256`, `decode_sha256`, `reference_scope`, `input_contract_sha256`,
-`cases` and `consensus`. `reference_scope` is
-`short_prompt_camera11_on_context_configuration`. The `consensus` block carries
-exactly `k: 3`, `rule` — which must be this exact string, byte for byte:
-
-```text
-per-step mode of K independent captures; a step without a 2-of-K majority is null and counts as a disagreement
-```
-
-— the three `source_portable_sha256s` / `source_receipt_sha256s` /
-`source_audit_sha256s` (the raw-audit SHAs must be distinct: three independent
-captures), `per_capture_counts`, `min_count`, `max_count`, `consensus_count`,
-`unstable_steps_total`, `per_case_unstable_steps` (11 entries), `capture_board`
-(`machine_id`, `hostname`, `device_tree_model` — the stable target-board
-identity), `capture_boot_ids` (three boot ids; they may differ, the board
-reboots spontaneously, and are recorded rather than bound) and
-`capture_sessions` (three records of `board_report_sha256`,
-`board_output_root_sha256`, `bench_lock_tag`, `boot_id`; the two SHA fields
-must be pairwise distinct — that is what makes the three captures three
-independent board capture sessions rather than three re-derivations of one,
-and the boot ids must equal `capture_boot_ids` in order). Device output is
-deliberately not part of that test: a byte-repeatable board that emits
-identical logits in all three genuine sessions still qualifies.
+`cases`, `capture` and `forced_top1_agreement_count`. `reference_scope` is
+`short_prompt_camera11_on_context_configuration`, and
+`forced_top1_agreement_count` is the projector's own count, which the validator
+recounts from the cases and refuses on any drift. The `capture` block carries
+exactly `board` (`machine_id`, `hostname`, `device_tree_model` — the stable
+target-board identity, which is pinned in the validator), `boot_id` (recorded,
+never pinned: the board reboots spontaneously), `board_report_sha256` (the
+digest of that session's own board-side `report.json`), `board_output_root_sha256`
+(the digest of the board-side capture output root it wrote into),
+`bench_lock_tag` (the per-context bench lease tag, or `null`) and
+`raw_audit_sha256` (the digest of the independent raw audit of this capture).
+Everything but `board` is recorded rather than bound, so that a third party can
+ask the payload preparer for *this* capture's raw data rather than for "a
+capture".
 The input-contract hash uses UTF-8 JSON, sorted keys, compact separators and
 unescaped Unicode. All checkpoint and golden identities must match this handoff.
 
 Each of the 11 ordered cases contains exactly `sequence`, `input_ids_sha256`
 (compact JSON encoding of the complete integer input-ID array), `generated_text`,
 `generated_ids` (including EOS when present), `finish_reason`, `eos_token_id`
-(null on length exhaustion), `forced_device_top1_token_ids`, `forced_cosines`,
-`free_aligned_cosines` and `free_outputs_per_capture`.
-`forced_device_top1_token_ids` is the per-step consensus of the three captures'
-argmax decisions at every golden step while the golden prefix is
-teacher-forced — one entry per golden generation step including the EOS
-decision, an integer where at least two captures agreed and `null` otherwise;
-it is what the gate counts, and the number of `null` entries in a case must
-equal that case's entry in `consensus.per_case_unstable_steps`. The v2 free
-fields (`generated_text`, `generated_ids`, `finish_reason`, `eos_token_id`) and
-both cosine arrays are carried from capture 1; `free_outputs_per_capture` lists
-those four free fields for every capture (capture 1 first, identical to the
-top-level fields). Cosines are raw full-vocabulary comparisons against the same
-CPU full prefix, one per decision including EOS; they are report-only. Forced
-arrays have the golden generation length.
+(null on length exhaustion), `forced_device_top1_token_ids`, `forced_cosines`
+and `free_aligned_cosines`.
+`forced_device_top1_token_ids` is the capture's argmax decision at every golden
+step while the golden prefix is teacher-forced — one entry per golden
+generation step including the EOS decision, always an integer token id, never
+`null`; one capture always decided, so there is no consensus mode and no
+unstable step. It is what the gate counts. Cosines are raw full-vocabulary
+comparisons against the same CPU full prefix, one per decision including EOS;
+they are report-only. Forced arrays have the golden generation length.
 Free arrays stop after the first differing generated token's decision: subsequent
 input prefixes differ and must not be compared numerically across trajectories.
 
-The audit receipt contains exactly `schema: "camera-agent-context-audit.v2.1"`,
-`status: "PASS_CONSENSUS_OF_3_INDEPENDENT_AUDITS"`, `comparison_sha256` (the
-consensus comparison file), `source_portable_sha256s` and
-`source_receipt_sha256s` (the three v2 portable comparisons and their receipts,
-equal to the comparison's `consensus.source_portable_sha256s` /
-`consensus.source_receipt_sha256s`) and `capture_sessions` (equal to the
-comparison's `consensus.capture_sessions`), so the receipt names *which* three
-captures were projected and not only which file. It
-means the three captures were each independently audited and projected into
-this consensus, not that accuracy passed. Preserve the actual per-capture
-comparison/auditor/raw-data provenance with the testing delivery; this compact
-receipt alone is not the underlying numeric evidence. Manifest context rows
-carry `consensus_k: 3` and `per_capture_counts` (null until completed).
+The audit receipt contains exactly `schema: "camera-agent-context-audit.v3"`,
+`status: "PASS_INDEPENDENT_RAW_AUDIT"`, `comparison_sha256` (the comparison
+file) and `capture` (equal, field for field, to the comparison's `capture`
+block), so the receipt names *which* board capture was audited and not only
+which file it read. It means that capture was independently raw-audited and
+projected, not that accuracy passed. Preserve the actual comparison / auditor /
+raw-data provenance with the testing delivery; this compact receipt alone is
+not the underlying numeric evidence. Manifest context rows carry
+`capture_board` and `capture_boot_id` (both null until completed), and they
+must equal what the comparison's `capture` block records.
 
 The gate computes each context's qualification rather than trusting a label:
 the forced top-1 agreement count must be **at least 362 of 365**; 361 fails.
@@ -169,13 +203,12 @@ pass; it never grants camera execution or long-history qualification.
 
 The 2026-09-06 Euler Pi 8K/10K captures, re-projected with the v2 auditor on
 2026-09-08, read **357/365** and **360/365** forced top-1 agreements. They are
-single captures and are kept as cross-board reference evidence, never release
-inputs: they cannot form a v2.1 consensus, the payload preparer admits only
-capture chains whose board identity is the target board (Orange Pi Ai Fly,
-machine_id `a3855d88…`) audited by the target-board auditor, each
-`provenance.json` records that identity under `capture_board` together with
-every capture's boot id, and no v1 or v2 portable projection is ever admitted
-as release evidence.
+kept as cross-board reference evidence, never release inputs: the validator and
+the payload preparer admit only capture chains whose board identity is the
+target board (Orange Pi Ai Fly, machine_id `a3855d88…`) audited by the
+target-board auditor, the comparison's `capture.board` must equal that pinned
+identity together with the capture's boot id, and no v1, v2 or v2.1 portable
+projection is ever admitted as release evidence.
 
 ## Known issue: target-board Vector non-determinism
 
@@ -208,9 +241,13 @@ repository:
 | `reports/orangepi-l6-phase1b-d1-r1-20260908.json` (scores tap: the 18-decode campaign that made the Cube output byte-stable and excluded it) | 28759 | `44b68bb24620e6a65e11a713f0ce56a2e7da740bda9a7e16eed27ba756d51035` |
 | `ORANGEPI_LANE15_VECTOR_NONDETERMINISM_REPORT_20260908.md` (vendor-facing report, written 2026-09-08) | 67309 | `d55dcbe7fa6e7afe98078cf995cf82b80c3468cd0e7d32b241678336d1ea70a8` |
 
-Until the vendor or the community runtime maintainer resolves it, the release
-evidence for this board is the K=3 consensus described above, and every
-consensus comparison reports how many steps were unstable.
+Until the vendor or the community runtime maintainer resolves it, this is the
+reason the v3 gate's `single_capture_sampling_caveat` exists: the release ships
+ONE capture per context, and **that capture's `forced_top1_agreement_count` is
+one sample of this non-deterministic device, not a reproducible number**.
+Re-running the same capture on the same board with the same inputs may return a
+different count. Do not quote it as reproducible, and do not present a passing
+count as evidence that the board is deterministic.
 
 ## Question for the customer / 向客户的问题
 

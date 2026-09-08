@@ -4,7 +4,55 @@
 
 ## Unreleased
 
-### camera_agent: release gate v2.1 (K=3 consensus)
+### camera_agent: release gate v3 (one capture per context)
+
+- Release gate v3 (`camera-agent-release.v3`, gate `forced_top1_agreement.v3`,
+  comparison `camera-agent-context-comparison.v3`, receipt
+  `camera-agent-context-audit.v3` / `PASS_INDEPENDENT_RAW_AUDIT`) **replaces**
+  the K=3 consensus gate v2.1. User ruling 2026-09-08: one capture per context
+  is enough (「不用测2次，一次够了」). The threshold (>= 362 of 365 forced-prefix
+  decisions, EOS included) and the HF CPU FP32 golden reference are unchanged;
+  the evidence per context becomes **ONE complete strict11 capture on the target
+  board, independently raw-audited**. v2.1 was replaced rather than bypassed:
+  shipping one capture inside a schema that says "consensus of 3 independent
+  captures" would be false labelling, so the consensus vocabulary is gone and
+  v1, v2 **and** v2.1 manifests, comparisons and receipts are each refused by
+  name with no upgrade path.
+- The comparison's `consensus` block is replaced by a `capture` block (`board`,
+  `boot_id`, `board_report_sha256`, `board_output_root_sha256`,
+  `bench_lock_tag`, `raw_audit_sha256`) plus the projector's own
+  `forced_top1_agreement_count`, which the validator recounts. The receipt binds
+  that same `capture` block, so it names *which* board capture was audited.
+  Cases lose `free_outputs_per_capture`; `forced_device_top1_token_ids` is again
+  one capture's decisions, always an integer, never a `null` unstable step.
+  Manifest rows drop `consensus_k` / `per_capture_counts` and gain
+  `capture_board` / `capture_boot_id`.
+- **Mandatory honesty field.** The gate record carries a
+  `single_capture_sampling_caveat` block (`evidence_captures_per_context: 1`,
+  `device_repeatability: "characterized non-deterministic"`, what varies,
+  `count_is_one_sample: true`, a reproducibility statement and the three pinned
+  characterization artifacts with sizes and SHA-256). The validator refuses a
+  manifest that omits or edits it, and repeats it in its own verdict JSON: a
+  single capture's `forced_top1_agreement_count` is **one sample** of a device
+  whose per-step decisions vary between runs, never a reproducible number.
+- **Same-day history, recorded rather than hidden.** Gate v2.1 (K=3 consensus)
+  was designed, implemented, tested and documented on 2026-09-08 and was
+  replaced by v3 the same day, on the user's ruling that one capture per context
+  is enough. No v2.1 payload was ever published, and no v2.1 evidence was ever
+  captured on the target board. Its entry below is kept intact as history; the
+  K=3 consensus projector itself is kept in the gate working directory, unused
+  by the release path, in case repeat captures are ever required. What it cannot
+  do is make one capture look like three, which is why v3 replaced it instead of
+  reusing its schema.
+- Kept from the previous round: the target-board identity pin lives in the
+  validator a third party runs; boot ids are recorded and never pinned; every
+  failure honours the one-line REJECTED JSON contract (KeyboardInterrupt and
+  SystemExit still propagate); non-string OM paths, `long_history_status:
+  NOT_TESTED` and `camera_dispatch_allowed: false` are unchanged; `--check-only`
+  still accepts a structurally valid unqualified manifest while the default
+  refuses it.
+
+### camera_agent: release gate v2.1 (K=3 consensus, superseded by v3)
 
 - Release gate v2.1 (`camera-agent-release.v2.1`, gate
   `forced_top1_agreement.v2.1`) supersedes v2 without relaxing it: the

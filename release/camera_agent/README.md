@@ -188,7 +188,9 @@ not run. Its signature is that **every drifting element has index ≡ 15 (mod 16
 — the last lane of each 16-element group — and flips by exactly **±1 code**,
 with drift seen on all 16 rows (2 channels × 8 heads), on byte-identical
 input. The Cube MatMul output that
-feeds the stage (`L6_qk:0`) is byte-stable across 54 decodes, and the softmax
+feeds the stage (`L6_qk:0`) is byte-stable across the 18 decodes of the
+scores-tap campaign (one cell, 6 processes × 3 decodes, 153/153 exact pairs),
+and the softmax
 itself is deterministic given its input, so the softmax output (`L6_probability`,
 two fixed lane-15 sites) drifts only because its input already did. Cache mode,
 process boundary, an inserted `bar.p8`, NPU clock and supply are ruled out with
@@ -202,7 +204,8 @@ repository:
 
 | artifact | bytes | sha256 |
 |---|---:|---|
-| `reports/orangepi-l6-repeatability-phase1-verdict-r1-20260908.json` (Phase-1 verdict) | 11185 | `23f172f921f00cdc4912fa1baa10ae1e28f1e6e577a18370427d09def7c40c51` |
+| `reports/orangepi-l6-repeatability-phase1-verdict-r1-20260908.json` (Phase-1 verdict: PV and masked taps, 54 decodes; records the Cube output as a candidate still to be discriminated) | 11185 | `23f172f921f00cdc4912fa1baa10ae1e28f1e6e577a18370427d09def7c40c51` |
+| `reports/orangepi-l6-phase1b-d1-r1-20260908.json` (scores tap: the 18-decode campaign that made the Cube output byte-stable and excluded it) | 28759 | `44b68bb24620e6a65e11a713f0ce56a2e7da740bda9a7e16eed27ba756d51035` |
 | `ORANGEPI_LANE15_VECTOR_NONDETERMINISM_REPORT_20260908.md` (vendor-facing report, written 2026-09-08) | 67309 | `d55dcbe7fa6e7afe98078cf995cf82b80c3468cd0e7d32b241678336d1ea70a8` |
 
 Until the vendor or the community runtime maintainer resolves it, the release

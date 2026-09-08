@@ -83,9 +83,17 @@ payload/
 release manifest 检查，但下一节的 deployment admission 会验证所选七个角色。
 每次只加载一个 decode，加同一份 prefill1024 和 head，不同时加载三个 decode。
 
-本轮环境是 EulerPi-A / SS928V100 / Linux 4.19.90 商业 SDK；其他内核／社区 SDK
-未据此获得资格。需要 Python 3.10+、兼容的 `tokenizers`、Jinja2 及 MarkupSafe。
-本轮使用 tokenizers 0.23.1、Jinja2 3.1.6。预装匹配板端 Python ABI/glibc 的包；
+**v2.1 认证轮次**（K=3 共识，2026-09-08）的目标板是 **Orange Pi AI Fly（Hi3403 /
+SS928V100，内核 `6.6.86-hi3403`，Pegasus 社区运行时）**，machine_id `a3855d88…`、
+hostname `orangepiaifly`、设备树型号 `Orange Pi Ai Fly eMMC`。发布证据与校验器的
+目标板绑定只指该板；其他板、内核或运行时不因此获得资格。
+
+*历史记录（2026-09-06，已不再作为认证证据）：*早期 strict11 捕获环境为 EulerPi-A /
+SS928V100 / Linux 4.19.90 商业 SDK。该批捕获仅作跨板参照读数保留（按 v2 单次捕获
+口径 357/365、360/365），不能构成 v2.1 共识。
+
+需要 Python 3.10+、兼容的 `tokenizers`、Jinja2 及 MarkupSafe；两轮均使用
+tokenizers 0.23.1、Jinja2 3.1.6。预装匹配板端 Python ABI/glibc 的包；
 运行此 CLI 不需要 PyTorch、Transformers、ONNX 或 ATC。
 
 下面在板端执行，`app-source/` 和 `payload/` 是已复制的目录。两个库目录必须换成

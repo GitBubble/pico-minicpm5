@@ -16,8 +16,11 @@
   三份来源回执；manifest 各档新增 `consensus_k: 3` 与 `per_capture_counts`。v1 与
   v2（单次捕获）的 manifest、比较文件与回执一律拒绝，无升级路径。
 - 原因（用户 2026-09-08 裁定）：Orange Pi Ai Fly 板的 Vector 数据通路对同一输入不可
-  逐字节重复（lane-15 非确定性，首个分歧在第 6 层注意力概率）。已作为已知问题记入
-  `release/camera_agent/README.md`；厂商报告在 gate 工作目录另行撰写。
+  逐字节重复（lane-15 非确定性：所有 index ≡ 15 (mod 16) 的元素出现 ±1 码翻转，进入
+  点在 softmax 之前的第 6 层 Vector 段 `L6_scale` / `L6_mask_add`）。已作为已知问题
+  记入 `release/camera_agent/README.md`；厂商报告
+  `ORANGEPI_LANE15_VECTOR_NONDETERMINISM_REPORT_20260908.md`（67309 B，sha256
+  `d55dcbe7…`）已在 gate 工作目录成文。
 - 2026-09-06 的 Euler Pi 8K/10K 捕获仍是单次捕获的跨板参照（按 v2 计数 357/365、
   360/365），不能构成 v2.1 共识。
 

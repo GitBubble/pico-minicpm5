@@ -21,10 +21,12 @@
   `per_capture_counts`. v1 and v2 (single-capture) manifests, comparisons and
   receipts are refused with no upgrade path.
 - Reason (user ruling 2026-09-08): the Orange Pi Ai Fly board's Vector datapath
-  is not bit-repeatable on the same input (lane-15 non-determinism, first
-  divergence in the layer-6 attention probability). It is recorded as a known
-  issue in `release/camera_agent/README.md`; a vendor report is being written
-  in the gate working directory.
+  is not bit-repeatable on the same input (lane-15 non-determinism: ±1-code
+  flips on every element with index ≡ 15 mod 16, entering the layer-6 Vector
+  stage `L6_scale` / `L6_mask_add` upstream of the softmax). It is recorded as
+  a known issue in `release/camera_agent/README.md`; the vendor-facing report
+  `ORANGEPI_LANE15_VECTOR_NONDETERMINISM_REPORT_20260908.md` (67309 B, sha256
+  `d55dcbe7…`) exists in the gate working directory.
 - The Euler Pi 8K/10K captures remain single-capture cross-board reference
   (357/365, 360/365 under the v2 count); they cannot form a v2.1 consensus.
 

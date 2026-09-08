@@ -19,11 +19,15 @@ These first-generation decode baselines do not yet carry the previous 1K
 decode's 16-layer Tier-0 V-cache profile; they are not its optimized long-context
 equivalent.
 
-| Decode capacity | Local G03/p826 final-hidden cosine | Forced top-1 agreement (v2.1 gate: K=3 consensus ≥362/365) | Full camera11 board comparison (pre-v2 strict rule, report-only) |
-|---|---:|---:|---|
-| 8192 | 0.998859350 | 357/365 (Euler Pi, single capture, cross-board reference only; target-board K=3 consensus pending) | FAIL: min 0.983660102; free exact 4/11; strict 0/11 |
-| 10240 | 0.998954534 | 360/365 (Euler Pi, single capture, cross-board reference only; target-board K=3 consensus pending) | FAIL: min 0.975047415; free exact 6/11; strict 2/11 |
-| 16384 | 0.999001751 | not captured (target-board K=3 consensus pending) | Interrupted by host network loss during G07; incomplete, not qualified |
+| Decode capacity | Local G03/p826 final-hidden cosine | v2.1 gate: target-board K=3 consensus ≥362/365 | Euler Pi cross-board reference (single capture, read under the v2 count) | Full camera11 board comparison (pre-v2 strict rule, report-only) |
+|---|---:|---:|---:|---|
+| 8192 | 0.998859350 | pending (no target-board captures yet) | 357/365 | FAIL: min 0.983660102; free exact 4/11; strict 0/11 |
+| 10240 | 0.998954534 | pending (no target-board captures yet) | 360/365 | FAIL: min 0.975047415; free exact 6/11; strict 2/11 |
+| 16384 | 0.999001751 | pending (no target-board captures yet) | not captured | Interrupted by host network loss during G07; incomplete, not qualified |
+
+The two right-hand columns are separate reads and neither is a v2.1 gate
+result: the Euler Pi column is a **cross-board reference** count on a different
+board under the earlier single-capture rule, not a v2.1 pass or fail.
 
 The local numbers are **one short-state, CPU-cache-seeded libinstsim decode**,
 not full-vocabulary or accumulated-trajectory accuracy. The release gate is

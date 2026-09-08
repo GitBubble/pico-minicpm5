@@ -102,12 +102,23 @@ admission in the next section verifies the seven selected artifact roles.
 Only one decode is loaded at a time, together with the same prefill1024 and
 head; the three decode models are not loaded simultaneously.
 
-This test campaign uses EulerPi-A / SS928V100 / Linux 4.19.90 with the commercial
-SDK. These results do not qualify other kernels or community SDKs. Python 3.10+
-and compatible `tokenizers`, Jinja2 and MarkupSafe packages are required.
-This campaign uses tokenizers 0.23.1 and Jinja2 3.1.6. Preinstall packages matching
-the board's Python ABI and glibc. Running this CLI does not require PyTorch,
-Transformers, ONNX or ATC.
+The **v2.1 qualification campaign** (K=3 consensus, 2026-09-08) runs on the
+target board **Orange Pi AI Fly (Hi3403 / SS928V100, kernel `6.6.86-hi3403`,
+Pegasus community runtime)**, machine_id `a3855d88…`, hostname `orangepiaifly`,
+device-tree model `Orange Pi Ai Fly eMMC`. The release evidence and the
+validator's target-board pin refer to that board only; results on other boards,
+kernels or runtimes are not qualified by it.
+
+*Historical (2026-09-06, superseded as qualification evidence):* the earlier
+strict11 captures ran on EulerPi-A / SS928V100 / Linux 4.19.90 with the
+commercial SDK. Those captures are kept as cross-board reference reads only
+(357/365 and 360/365 under the v2 single-capture count) and cannot form a v2.1
+consensus.
+
+Python 3.10+ and compatible `tokenizers`, Jinja2 and MarkupSafe packages are
+required; both campaigns used tokenizers 0.23.1 and Jinja2 3.1.6. Preinstall
+packages matching the board's Python ABI and glibc. Running this CLI does not
+require PyTorch, Transformers, ONNX or ATC.
 
 Run the following on the board. `app-source/` and `payload/` are the directories
 already copied there. Replace the two library-directory placeholders with

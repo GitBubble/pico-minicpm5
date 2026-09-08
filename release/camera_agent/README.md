@@ -102,14 +102,26 @@ exactly `schema`, `completed: true`, `context_tokens`, `checkpoint_sha256`,
 `golden_sha256`, `decode_sha256`, `reference_scope`, `input_contract_sha256`,
 `cases` and `consensus`. `reference_scope` is
 `short_prompt_camera11_on_context_configuration`. The `consensus` block carries
-exactly `k: 3`, `rule` (the sentence quoted above, verbatim), the three
-`source_portable_sha256s` / `source_receipt_sha256s` / `source_audit_sha256s`
-(the raw-audit SHAs must be distinct: three independent captures),
-`per_capture_counts`, `min_count`, `max_count`, `consensus_count`,
+exactly `k: 3`, `rule` — which must be this exact string, byte for byte:
+
+```text
+per-step mode of K independent captures; a step without a 2-of-K majority is null and counts as a disagreement
+```
+
+— the three `source_portable_sha256s` / `source_receipt_sha256s` /
+`source_audit_sha256s` (the raw-audit SHAs must be distinct: three independent
+captures), `per_capture_counts`, `min_count`, `max_count`, `consensus_count`,
 `unstable_steps_total`, `per_case_unstable_steps` (11 entries), `capture_board`
 (`machine_id`, `hostname`, `device_tree_model` — the stable target-board
-identity) and `capture_boot_ids` (three boot ids; they may differ, the board
-reboots spontaneously, and are recorded rather than bound).
+identity), `capture_boot_ids` (three boot ids; they may differ, the board
+reboots spontaneously, and are recorded rather than bound) and
+`capture_sessions` (three records of `board_report_sha256`,
+`board_output_root_sha256`, `bench_lock_tag`, `boot_id`; the two SHA fields
+must be pairwise distinct — that is what makes the three captures three
+independent board capture sessions rather than three re-derivations of one,
+and the boot ids must equal `capture_boot_ids` in order). Device output is
+deliberately not part of that test: a byte-repeatable board that emits
+identical logits in all three genuine sessions still qualifies.
 The input-contract hash uses UTF-8 JSON, sorted keys, compact separators and
 unescaped Unicode. All checkpoint and golden identities must match this handoff.
 
@@ -135,8 +147,12 @@ input prefixes differ and must not be compared numerically across trajectories.
 
 The audit receipt contains exactly `schema: "camera-agent-context-audit.v2.1"`,
 `status: "PASS_CONSENSUS_OF_3_INDEPENDENT_AUDITS"`, `comparison_sha256` (the
-consensus comparison file) and `source_receipt_sha256s` (the three v2
-receipts, equal to the comparison's `consensus.source_receipt_sha256s`). It
+consensus comparison file), `source_portable_sha256s` and
+`source_receipt_sha256s` (the three v2 portable comparisons and their receipts,
+equal to the comparison's `consensus.source_portable_sha256s` /
+`consensus.source_receipt_sha256s`) and `capture_sessions` (equal to the
+comparison's `consensus.capture_sessions`), so the receipt names *which* three
+captures were projected and not only which file. It
 means the three captures were each independently audited and projected into
 this consensus, not that accuracy passed. Preserve the actual per-capture
 comparison/auditor/raw-data provenance with the testing delivery; this compact
@@ -164,16 +180,34 @@ as release evidence.
 ## Known issue: target-board Vector non-determinism
 
 The same fixed-input decode on the Orange Pi Ai Fly board does not return
-byte-identical results: the first divergence was localized to the layer-6
-attention probability (`L6_softmax` output, one element, a few byte patterns
-per input) and the runtime/SDK, not the OM, is the attributed source. The
-characterization is recorded in the gate working directory as
-`reports/orangepi-l6-repeatability-phase1-verdict-r1-20260908.json`, and a
-vendor-facing report is being written as
-`ORANGEPI_LANE15_VECTOR_NONDETERMINISM_REPORT_20260908.md` (same directory,
-in preparation; it is not part of this repository). Until the vendor resolves
-it, the release evidence for this board is the K=3 consensus described above,
-and every consensus comparison reports how many steps were unstable.
+byte-identical results. The Phase-1 characterization localizes the drift to
+the layer-6 **Vector stage upstream of the softmax** — either `L6_scale`
+(fused Clip / Mul(1/√128) / Clip, S16 → FP16 → S16) or `L6_mask_add` (the
+vvadd against the attention mask); the tap that would separate those two was
+not run. Its signature is that **every drifting element has index ≡ 15 (mod 16)**
+— the last lane of each 16-element group — and flips by exactly **±1 code**,
+with drift seen on all 16 rows (2 channels × 8 heads), on byte-identical
+input. The Cube MatMul output that
+feeds the stage (`L6_qk:0`) is byte-stable across 54 decodes, and the softmax
+itself is deterministic given its input, so the softmax output (`L6_probability`,
+two fixed lane-15 sites) drifts only because its input already did. Cache mode,
+process boundary, an inserted `bar.p8`, NPU clock and supply are ruled out with
+evidence, and the same `.om` is byte-repeatable on the vendor SS928V100 DEMO
+board (1448 raw files, 0 changed, two full strict11 captures on two days) — so
+the runtime/SDK, not the OM, is the attributed source, and no Tier-0 byte edit
+of ours can reach the mechanism.
+
+Both artifacts live in the gate working directory and are **not** part of this
+repository:
+
+| artifact | bytes | sha256 |
+|---|---:|---|
+| `reports/orangepi-l6-repeatability-phase1-verdict-r1-20260908.json` (Phase-1 verdict) | 11185 | `23f172f921f00cdc4912fa1baa10ae1e28f1e6e577a18370427d09def7c40c51` |
+| `ORANGEPI_LANE15_VECTOR_NONDETERMINISM_REPORT_20260908.md` (vendor-facing report, written 2026-09-08) | 67309 | `d55dcbe7fa6e7afe98078cf995cf82b80c3468cd0e7d32b241678336d1ea70a8` |
+
+Until the vendor or the community runtime maintainer resolves it, the release
+evidence for this board is the K=3 consensus described above, and every
+consensus comparison reports how many steps were unstable.
 
 ## Question for the customer / 向客户的问题
 

@@ -13,6 +13,14 @@ decisions equal the original HF CPU FP32 golden greedy token. A null (unstable)
 step counts as a disagreement. Cosines and free-text exactness are validated
 structurally and reported; they never decide qualification. v1 and v2
 (single-capture) evidence have no upgrade path and are refused.
+
+All three captures must come from the one pinned target board (TARGET_BOARD)
+and from three distinct board capture SESSIONS (see `capture_sessions`);
+cross-board evidence and three re-derivations of one capture are refused here
+rather than only in the payload preparer, because this file is what a third
+party runs on the published payload. Session identity never asks the device
+outputs to differ: a byte-repeatable board is allowed to emit identical logits
+in all three captures.
 """
 from __future__ import annotations
 
@@ -39,6 +47,28 @@ TOP1_THRESHOLD = 362
 CONSENSUS_K = 3
 CONSENSUS_RULE = ("per-step mode of K independent captures; a step without a 2-of-K majority is null "
                   "and counts as a disagreement")
+# The one board the release is qualified on. Boot ids differ between captures
+# (the board reboots on its own) and are recorded, never pinned; this stable
+# identity is pinned. The Euler SS928 demo board is a cross-board reference and
+# can never stand in for it.
+TARGET_BOARD = {
+    "machine_id": "a3855d88c48740f78f64d2e8817c1a5c",
+    "hostname": "orangepiaifly",
+    "device_tree_model": "Orange Pi Ai Fly eMMC",
+}
+# One board capture session per capture. Only SESSION_BINDING_FIELDS have to
+# be pairwise distinct; the boot id and the per-context bench lease tag are
+# recorded and may repeat across the three captures.
+SESSION_KEYS = "board_report_sha256 board_output_root_sha256 bench_lock_tag boot_id"
+SESSION_BINDING_FIELDS = ("board_output_root_sha256", "board_report_sha256")
+DUPLICATE_SESSION_REFUSAL = (
+    "the three captures are not three distinct board capture sessions: two of them share one board-side report.json "
+    "or one board-side capture output root, so the evidence is three derivations of ONE capture; a single capture has "
+    "no upgrade path and three independent captures are required")
+CROSS_BOARD_REFUSAL = (
+    "capture board is not the pinned target board "
+    f"({TARGET_BOARD['machine_id']} / {TARGET_BOARD['hostname']} / {TARGET_BOARD['device_tree_model']}): "
+    "cross-board evidence, including the Euler SS928 demo board, is reference only and is refused")
 GATE = {
     "id": "forced_top1_agreement.v2.1",
     "criterion": "forced_top1_agreement_count",
@@ -151,6 +181,40 @@ def sha_list(values, label, distinct):
     return values
 
 
+def consensus_feasible(counts, count, steps):
+    """Can `count` consensus agreements co-exist with these per-capture agreement counts?
+
+    Derivation for K=3 over `steps` golden decisions. Write p_i for capture i's
+    own agreement count, S = p_1 + p_2 + p_3, and C for the consensus count.
+    A step is counted for C exactly when at least two captures chose the golden
+    token: two agreeing captures already are the mode, and with one or zero
+    golden choices the mode is a non-golden token or null. So, sorting the
+    counts as a <= b <= c:
+
+      (1) 2*C <= S            a counted step spends at least two capture hits.
+      (2) C <= S - c          a counted step hits in every pair of captures (a
+                              step missing both of two captures has at most one
+                              hit), so C <= p_i + p_j for all pairs; the pair
+                              that omits the largest count binds.
+      (3) S <= 2*C + steps    a counted step spends at most three hits and any
+                              other step at most one: S <= 3C + (steps - C).
+      (4) C >= b + c - steps  the two largest capture-hit sets live in `steps`
+                              slots, so they overlap on at least b + c - steps
+                              of them, and every such overlap is a counted step.
+      (5) 0 <= C <= steps.
+
+    C <= max(p_i) is NOT implied and is not enforced: three steps whose lone
+    dissenter rotates give p = (2, 2, 2) with C = 3. Conversely C >= min(p_i) is
+    false as well. tests/test_camera_release_manifest.py brute-forces every K=3
+    hit pattern for small `steps` and proves this predicate accepts exactly the
+    realizable (p_1, p_2, p_3, C) tuples -- no false accept, no false reject.
+    """
+    low, mid, high = sorted(counts)
+    total = low + mid + high
+    return (0 <= count <= steps and 2 * count <= total and count <= total - high
+            and total <= 2 * count + steps and count >= mid + high - steps)
+
+
 def free_output(output, golden, label):
     keys(output, "generated_text generated_ids finish_reason eos_token_id", label)
     ids = token_ids(output["generated_ids"], f"{label} generated tokens")
@@ -216,18 +280,55 @@ def compare_case(case, golden, unstable_steps):
     }
 
 
+def capture_sessions(consensus):
+    """The three chains must come from three distinct board CAPTURE SESSIONS.
+
+    Distinct source SHAs cannot show this: every file derived from a capture
+    (raw comparison, raw audit, portable comparison, receipt) embeds absolute
+    local paths, so re-running the pinned comparator and auditor over three
+    copies of ONE capture yields three distinct derived SHAs. Each session is
+    identified by two board-side facts that are always distinct between two
+    genuine sessions and never distinct within one: the digest of that
+    session's own board-side report.json, and the digest of the board-side
+    capture output root it wrote into (a fresh directory per session, holding
+    that session's raw logits).
+
+    The DEVICE OUTPUT is deliberately not part of this test. A byte-repeatable
+    board may emit identical logits and identical per-step decisions in all
+    three genuine sessions and still qualify; only the session identity has to
+    differ. Boot ids (the board reboots on its own) and the per-context bench
+    lease tag are recorded and may repeat.
+    """
+    sessions = consensus["capture_sessions"]
+    require(isinstance(sessions, list) and len(sessions) == CONSENSUS_K,
+            f"{CONSENSUS_K} capture-session records are required")
+    for session in sessions:
+        keys(session, SESSION_KEYS, "capture session")
+        require(all(isinstance(session[field], str) and re.fullmatch("[a-f0-9]{64}", session[field])
+                    for field in SESSION_BINDING_FIELDS)
+                and isinstance(session["boot_id"], str) and session["boot_id"]
+                and (session["bench_lock_tag"] is None
+                     or (isinstance(session["bench_lock_tag"], str) and session["bench_lock_tag"])),
+                "capture session identity")
+    require([session["boot_id"] for session in sessions] == consensus["capture_boot_ids"],
+            "capture session boot ids differ from the recorded capture boot ids")
+    for field in SESSION_BINDING_FIELDS:
+        require(len({session[field] for session in sessions}) == CONSENSUS_K, DUPLICATE_SESSION_REFUSAL)
+    return sessions
+
+
 def consensus_block(report):
     consensus = report["consensus"]
     keys(consensus, "k rule source_portable_sha256s source_receipt_sha256s source_audit_sha256s per_capture_counts "
                     "min_count max_count consensus_count unstable_steps_total per_case_unstable_steps capture_board "
-                    "capture_boot_ids", "consensus")
+                    "capture_boot_ids capture_sessions", "consensus")
     require(consensus["k"] == CONSENSUS_K and consensus["rule"] == CONSENSUS_RULE,
             f"consensus K/rule drift: exactly {CONSENSUS_K} independent captures under the v2.1 rule are required")
     sha_list(consensus["source_portable_sha256s"], "source portable comparisons", distinct=False)
     sha_list(consensus["source_receipt_sha256s"], "source receipts", distinct=False)
     sha_list(consensus["source_audit_sha256s"], "source raw audits", distinct=True)
     counts = consensus["per_capture_counts"]
-    require(isinstance(counts, list) and len(counts) == CONSENSUS_K
+    require(isinstance(counts, list) and len(counts) == consensus["k"] == CONSENSUS_K
             and all(type(c) is int and 0 <= c <= FORCED_STEPS for c in counts)
             and consensus["min_count"] == min(counts) and consensus["max_count"] == max(counts),
             "per-capture counts/min/max drift")
@@ -237,11 +338,18 @@ def consensus_block(report):
             "unstable-step roster drift")
     require(type(consensus["consensus_count"]) is int and 0 <= consensus["consensus_count"] <= FORCED_STEPS,
             "consensus count type")
+    # Report-only counts still have to be arithmetic: a consensus count no 2-of-3
+    # mode could have produced from these per-capture counts is a fabricated block.
+    require(consensus_feasible(counts, consensus["consensus_count"], FORCED_STEPS),
+            "per-capture counts cannot produce this consensus count under the 2-of-3 mode")
     board = consensus["capture_board"]
     keys(board, "machine_id hostname device_tree_model", "capture board")
     require(all(isinstance(v, str) and v for v in board.values())
             and isinstance(consensus["capture_boot_ids"], list) and len(consensus["capture_boot_ids"]) == CONSENSUS_K
             and all(isinstance(b, str) and b for b in consensus["capture_boot_ids"]), "capture board/boot identity")
+    # Boot ids differ per capture and are recorded, never pinned; the board is pinned.
+    require(board == TARGET_BOARD, CROSS_BOARD_REFUSAL)
+    capture_sessions(consensus)
     return consensus
 
 
@@ -267,10 +375,18 @@ def completed_evidence(root, context, golden, ledger):
     require(isinstance(audit, dict), "audit receipt is not an object")
     for schema, message in REFUSED_RECEIPTS.items():
         require(audit.get("schema") != schema, message)
-    keys(audit, "schema status comparison_sha256 source_receipt_sha256s", "consensus audit receipt")
+    # The receipt names the three captures it certifies -- their portable
+    # comparison SHAs, their receipt SHAs and their capture sessions -- not only
+    # the consensus file. It is still derived from that same file, so a
+    # payload-only check cannot catch a consensus and receipt edited together;
+    # catching that needs the three source chains this binding identifies.
+    keys(audit, "schema status comparison_sha256 source_portable_sha256s source_receipt_sha256s capture_sessions",
+         "consensus audit receipt")
     require(audit == {"schema": AUDIT_SCHEMA, "status": AUDIT_STATUS,
                       "comparison_sha256": evidence["comparison"]["sha256"],
-                      "source_receipt_sha256s": consensus["source_receipt_sha256s"]}, "consensus audit binding failed")
+                      "source_portable_sha256s": consensus["source_portable_sha256s"],
+                      "source_receipt_sha256s": consensus["source_receipt_sha256s"],
+                      "capture_sessions": consensus["capture_sessions"]}, "consensus audit binding failed")
     require(isinstance(report["cases"], list) and len(report["cases"]) == 11, "need all 11 cases")
     rows = [compare_case(a, b, u) for a, b, u in zip(report["cases"], golden["cases"], consensus["per_case_unstable_steps"])]
     require(sum(row["forced_steps"] for row in rows) == FORCED_STEPS, "forced decision roster is not 365 steps")
@@ -360,7 +476,12 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         result = validate(args.manifest, args.check_only)
-    except (ValueError, OSError, KeyError, TypeError, IndexError, AttributeError) as error:
+    except (KeyboardInterrupt, SystemExit):
+        # Operator/interpreter shutdown is not an evidence verdict; never swallow it.
+        raise
+    except Exception as error:  # noqa: BLE001 - the REJECTED envelope must outlive any failure
+        # Every other failure -- including RecursionError and OverflowError from a
+        # hostile manifest -- must still honour the one-line REJECTED JSON contract.
         print(json.dumps({"status": "REJECTED", "qualified": False, "error": str(error)}))
         return 1
     print(json.dumps(result))

@@ -1,5 +1,8 @@
 """Lightweight portable-evidence tests; no model, board, SDK or network access."""
+import copy
+import hashlib
 import importlib.util
+import itertools
 import json
 from pathlib import Path
 
@@ -36,6 +39,12 @@ def mutate(path, callback):
 
 RULE = target.CONSENSUS_RULE
 SOURCE_RECEIPTS = ["1" * 64, "2" * 64, "3" * 64]
+SOURCE_PORTABLES = ["a" * 64, "b" * 64, "c" * 64]
+# Three distinct board capture sessions. Only the two digests have to differ;
+# one boot id and one bench lease tag across all three captures is legitimate.
+CAPTURE_SESSIONS = [{"board_report_sha256": hashlib.sha256(f"board report {i}".encode()).hexdigest(),
+                     "board_output_root_sha256": hashlib.sha256(f"/root/x/capture-r{i}".encode()).hexdigest(),
+                     "bench_lock_tag": "camera-ctx8192-capture", "boot_id": f"boot-{i}"} for i in (1, 2, 3)]
 
 
 def free_output(golden):
@@ -70,13 +79,14 @@ def consensus_block(cases, per_capture_counts=None):
     unstable = [sum(t is None for t in case["forced_device_top1_token_ids"]) for case in cases]
     counts = [count] * 3 if per_capture_counts is None else list(per_capture_counts)
     return {"k": 3, "rule": RULE,
-            "source_portable_sha256s": ["a" * 64, "b" * 64, "c" * 64], "source_receipt_sha256s": list(SOURCE_RECEIPTS),
+            "source_portable_sha256s": list(SOURCE_PORTABLES), "source_receipt_sha256s": list(SOURCE_RECEIPTS),
             "source_audit_sha256s": ["d" * 64, "e" * 64, "f" * 64],
             "per_capture_counts": counts, "min_count": min(counts), "max_count": max(counts),
             "consensus_count": count, "unstable_steps_total": sum(unstable), "per_case_unstable_steps": unstable,
             "capture_board": {"machine_id": "a3855d88c48740f78f64d2e8817c1a5c", "hostname": "orangepiaifly",
                               "device_tree_model": "Orange Pi Ai Fly eMMC"},
-            "capture_boot_ids": ["boot-1", "boot-2", "boot-3"]}
+            "capture_boot_ids": [session["boot_id"] for session in CAPTURE_SESSIONS],
+            "capture_sessions": copy.deepcopy(CAPTURE_SESSIONS)}
 
 
 def comparison_report(context_tokens=8192, decode_sha="synthetic-test-only", disagreements=(), unstable=(),
@@ -93,9 +103,10 @@ def comparison_report(context_tokens=8192, decode_sha="synthetic-test-only", dis
     }
 
 
-def audit_receipt(sha="synthetic-report-test-only"):
+def audit_receipt(sha="synthetic-report-test-only", sessions=None):
     return {"schema": target.AUDIT_SCHEMA, "status": target.AUDIT_STATUS, "comparison_sha256": sha,
-            "source_receipt_sha256s": list(SOURCE_RECEIPTS)}
+            "source_portable_sha256s": list(SOURCE_PORTABLES), "source_receipt_sha256s": list(SOURCE_RECEIPTS),
+            "capture_sessions": copy.deepcopy(CAPTURE_SESSIONS if sessions is None else sessions)}
 
 
 def compare(case, index=0):
@@ -399,6 +410,90 @@ def test_completed_evidence_counts_forced_top1_and_binds_audit(monkeypatch):
         target.completed_evidence(RELEASE, context, GOLDEN, {})
 
 
+def one_session_report(field=None):
+    """A consensus block whose three chains all came from ONE board capture session.
+
+    `field` limits the collision to one identifier; None collides both, which is
+    what three copies of a single capture look like.
+    """
+    report = comparison_report()
+    fields = (field,) if field else target.SESSION_BINDING_FIELDS
+    for session in report["consensus"]["capture_sessions"][1:]:
+        for key in fields:
+            session[key] = report["consensus"]["capture_sessions"][0][key]
+    return report
+
+
+@pytest.mark.parametrize("field", [None, "board_report_sha256", "board_output_root_sha256"])
+def test_three_chains_from_one_capture_session_refused(monkeypatch, field):
+    """The K=3 independence defect: three derivations of ONE capture. Distinct derived
+    file SHAs (source_audit_sha256s here) do not make them independent captures."""
+    report = one_session_report(field)
+    assert len(set(report["consensus"]["source_audit_sha256s"])) == 3
+    context = synthetic_context(monkeypatch, report, audit_receipt(sessions=report["consensus"]["capture_sessions"]))
+    with pytest.raises(ValueError, match="not three distinct board capture sessions"):
+        target.completed_evidence(RELEASE, context, GOLDEN, {})
+
+
+def test_byte_repeatable_board_still_qualifies(monkeypatch):
+    """Session identity never asks the device output to differ: identical per-step decisions,
+    identical free text and one boot id across three genuine sessions must still qualify."""
+    report = comparison_report()
+    sessions = copy.deepcopy(CAPTURE_SESSIONS)
+    for session in sessions:
+        session["boot_id"] = "one-boot"
+    report["consensus"].update(capture_boot_ids=["one-boot"] * 3, capture_sessions=sessions)
+    per_capture = [case["free_outputs_per_capture"] for case in report["cases"]]
+    assert all(outputs[0] == outputs[1] == outputs[2] for outputs in per_capture)
+    context = synthetic_context(monkeypatch, report, audit_receipt(sessions=sessions))
+    assert target.completed_evidence(RELEASE, context, GOLDEN, {})[:2] == (True, 365)
+
+
+@pytest.mark.parametrize("edit,message", [
+    (lambda s: s.pop("bench_lock_tag"), "capture session: fields drift"),
+    (lambda s: s.update(extra=1), "capture session: fields drift"),
+    (lambda s: s.update(board_report_sha256="deadbeef"), "capture session identity"),
+    (lambda s: s.update(board_report_sha256="A" * 64), "capture session identity"),
+    (lambda s: s.update(board_output_root_sha256=None), "capture session identity"),
+    (lambda s: s.update(board_output_root_sha256="/root/x/capture-r2"), "capture session identity"),
+    (lambda s: s.update(boot_id=""), "capture session identity"),
+    (lambda s: s.update(boot_id=2), "capture session identity"),
+    (lambda s: s.update(bench_lock_tag=""), "capture session identity"),
+    (lambda s: s.update(boot_id="unrecorded"), "boot ids differ from the recorded capture boot ids"),
+])
+def test_malformed_capture_session_refused(monkeypatch, edit, message):
+    report = comparison_report()
+    edit(report["consensus"]["capture_sessions"][1])
+    context = synthetic_context(monkeypatch, report, audit_receipt(sessions=report["consensus"]["capture_sessions"]))
+    with pytest.raises(ValueError, match=message):
+        target.completed_evidence(RELEASE, context, GOLDEN, {})
+
+
+def test_bench_lock_tag_may_be_absent_and_may_repeat(monkeypatch):
+    """The lease tag is per context, so all three captures legitimately share it; null is allowed."""
+    report = comparison_report()
+    report["consensus"]["capture_sessions"][2]["bench_lock_tag"] = None
+    assert len({s["bench_lock_tag"] for s in report["consensus"]["capture_sessions"][:2]}) == 1
+    context = synthetic_context(monkeypatch, report, audit_receipt(sessions=report["consensus"]["capture_sessions"]))
+    assert target.completed_evidence(RELEASE, context, GOLDEN, {})[:2] == (True, 365)
+
+
+@pytest.mark.parametrize("edit", [
+    lambda a: a.pop("capture_sessions"),
+    lambda a: a.pop("source_portable_sha256s"),
+    lambda a: a.update(source_portable_sha256s=list(reversed(SOURCE_PORTABLES))[:2] + ["d" * 64]),
+    lambda a: a["capture_sessions"][0].update(board_report_sha256="e" * 64),
+    lambda a: a["capture_sessions"].reverse(),
+])
+def test_consensus_receipt_must_name_the_three_source_chains_and_sessions(monkeypatch, edit):
+    """The receipt binds WHICH three captures were projected, not only which file."""
+    report, audit = comparison_report(), audit_receipt()
+    edit(audit)
+    context = synthetic_context(monkeypatch, report, audit)
+    with pytest.raises(ValueError, match="audit binding|consensus audit receipt: fields drift"):
+        target.completed_evidence(RELEASE, context, GOLDEN, {})
+
+
 def test_per_capture_counts_consistency_is_reported_not_gated(monkeypatch):
     """Per-capture counts are report data bound through the consensus block; min/max must be consistent."""
     report = comparison_report(disagreements=(3,), per_capture_counts=[360, 363, 362])
@@ -414,13 +509,132 @@ def test_per_capture_counts_consistency_is_reported_not_gated(monkeypatch):
             target.completed_evidence(RELEASE, synthetic_context(monkeypatch, broken, audit_receipt()), GOLDEN, {})
 
 
+def _realizable_k3(steps):
+    """Every (per-capture counts, consensus count) a real K=3 run over `steps` steps can produce.
+
+    A step is described by which of the three captures chose the golden token;
+    only how many steps carry each of the eight patterns matters.
+    """
+    patterns = list(itertools.product((0, 1), repeat=3))
+
+    def multiplicities(left, groups):
+        if groups == 1:
+            yield (left,)
+            return
+        for taken in range(left + 1):
+            for rest in multiplicities(left - taken, groups - 1):
+                yield (taken,) + rest
+
+    realizable = set()
+    for counts_per_pattern in multiplicities(steps, len(patterns)):
+        rows = list(zip(patterns, counts_per_pattern))
+        per_capture = tuple(sum(pattern[i] * n for pattern, n in rows) for i in range(3))
+        consensus = sum(n for pattern, n in rows if sum(pattern) >= 2)
+        realizable.add((per_capture, consensus))
+    return realizable
+
+
+@pytest.mark.parametrize("steps", [0, 1, 2, 3, 4, 5, 6])
+def test_consensus_arithmetic_bounds_are_exactly_the_realizable_set(steps):
+    """Brute force: the validator's bound predicate accepts exactly the tuples a real
+    2-of-3 mode can produce -- no impossible tuple accepted, no honest tuple refused."""
+    accepted = {(per_capture, consensus)
+                for per_capture in itertools.product(range(steps + 1), repeat=3)
+                for consensus in range(steps + 1)
+                if target.consensus_feasible(list(per_capture), consensus, steps)}
+    assert accepted == _realizable_k3(steps)
+
+
+def test_consensus_count_may_exceed_every_per_capture_count():
+    """The naive guess `consensus_count <= max(per_capture_counts)` is NOT a valid bound:
+    with a rotating lone dissenter each capture scores 2 of 3 while the consensus scores 3."""
+    assert ((2, 2, 2), 3) in _realizable_k3(3)
+    assert target.consensus_feasible([2, 2, 2], 3, 3)
+    assert target.consensus_feasible([363, 363, 363], 365, 365)
+
+
+@pytest.mark.parametrize("counts,bound", [
+    ([365, 365, 365], "three flawless captures cannot disagree into a 362 consensus"),
+    ([365, 365, 0], "two flawless captures force a 365 consensus"),
+    ([365, 0, 0], "one capture alone can never form a majority"),
+    ([0, 0, 0], "no capture ever hit the golden token"),
+    ([200, 200, 200], "600 capture hits cannot pay for 2x362 consensus hits"),
+])
+def test_impossible_per_capture_counts_refused(monkeypatch, counts, bound):
+    """Report-only counts are still arithmetic; a fabricated consensus block is refused."""
+    assert not target.consensus_feasible(counts, 362, 365), bound
+    report = comparison_report(disagreements=(3,), per_capture_counts=counts)
+    context = synthetic_context(monkeypatch, report, audit_receipt())
+    with pytest.raises(ValueError, match="cannot produce this consensus count"):
+        target.completed_evidence(RELEASE, context, GOLDEN, {})
+
+
+def test_impossible_per_capture_counts_are_rejected_json_from_the_cli(monkeypatch, tmp_path, capsys):
+    """Whole-manifest control: three flawless captures cannot yield a 362 consensus."""
+    honest = completed_manifest(monkeypatch, tmp_path, {8192: (3,)}, {8192: 362}, {8192: True})
+    assert target.main(["--manifest", str(honest), "--check-only"]) == 0
+    capsys.readouterr()
+    impossible = completed_manifest(monkeypatch, tmp_path, {8192: (3,)}, {8192: 362}, {8192: True},
+                                    impossible_capture_counts={8192: [365, 365, 365]})
+    assert target.main(["--manifest", str(impossible), "--check-only"]) == 1
+    out = json.loads(capsys.readouterr().out)
+    assert out["status"] == "REJECTED" and out["qualified"] is False
+    assert "cannot produce this consensus count" in out["error"]
+
+
+EULER_REFERENCE_BOARD = {"machine_id": "21509eebe15ca877921f2f26687f4529", "hostname": "localhost",
+                         "device_tree_model": "Vendor SS928V100 DEMO Board"}
+
+
+def test_target_board_identity_is_pinned_in_the_public_validator():
+    """The pin lives in the artifact a third party runs, not only in the payload preparer."""
+    assert target.TARGET_BOARD == {"machine_id": "a3855d88c48740f78f64d2e8817c1a5c",
+                                   "hostname": "orangepiaifly",
+                                   "device_tree_model": "Orange Pi Ai Fly eMMC"}
+    assert "cross-board" in target.CROSS_BOARD_REFUSAL
+
+
+@pytest.mark.parametrize("board", [
+    EULER_REFERENCE_BOARD,
+    dict(EULER_REFERENCE_BOARD, machine_id=target.TARGET_BOARD["machine_id"]),
+    dict(target.TARGET_BOARD, machine_id=EULER_REFERENCE_BOARD["machine_id"]),
+    dict(target.TARGET_BOARD, hostname="EulerPi"),
+    dict(target.TARGET_BOARD, device_tree_model=EULER_REFERENCE_BOARD["device_tree_model"]),
+    dict(target.TARGET_BOARD, machine_id=target.TARGET_BOARD["machine_id"].upper()),
+    dict(target.TARGET_BOARD, hostname="orangepiaifly "),
+])
+def test_cross_board_consensus_evidence_refused(monkeypatch, board):
+    """Euler evidence is cross-board reference only; it can never qualify a release."""
+    report = comparison_report()
+    report["consensus"]["capture_board"] = board
+    context = synthetic_context(monkeypatch, report, audit_receipt())
+    with pytest.raises(ValueError, match="cross-board evidence"):
+        target.completed_evidence(RELEASE, context, GOLDEN, {})
+
+
+def test_capture_boot_ids_are_recorded_not_pinned(monkeypatch):
+    """The target board reboots on its own between captures: differing boot ids are evidence, not drift."""
+    for boot_ids in (["9f0c", "2b71", "4ad3"], ["9f0c", "9f0c", "9f0c"], ["9f0c", "2b71", "9f0c"]):
+        report = comparison_report()
+        sessions = copy.deepcopy(CAPTURE_SESSIONS)
+        for session, boot in zip(sessions, boot_ids):
+            session["boot_id"] = boot
+        report["consensus"].update(capture_boot_ids=boot_ids, capture_sessions=sessions)
+        context = synthetic_context(monkeypatch, report, audit_receipt(sessions=sessions))
+        assert target.completed_evidence(RELEASE, context, GOLDEN, {})[:2] == (True, 365)
+
+
 @pytest.mark.parametrize("edit,message", [
     (lambda c: c.update(k=1), "consensus K/rule"),
     (lambda c: c.update(k=2), "consensus K/rule"),
     (lambda c: c.update(k=4), "consensus K/rule"),
     (lambda c: c.update(rule="best of three"), "consensus K/rule"),
     (lambda c: c.update(consensus_count=c["consensus_count"] + 1), "consensus count"),
-    (lambda c: c.update(consensus_count=c["consensus_count"] - 1), "consensus count claim"),
+    # Undercount with per-capture counts kept arithmetically possible, so the recount
+    # -- not the 2-of-3 bound -- is what refuses it.
+    (lambda c: c.update(consensus_count=364, per_capture_counts=[364, 364, 364],
+                        min_count=364, max_count=364), "consensus count claim"),
+    (lambda c: c.update(consensus_count=364), "cannot produce this consensus count"),
     (lambda c: c.update(consensus_count=True), "consensus count type"),
     (lambda c: c.update(unstable_steps_total=1), "unstable-step roster"),
     (lambda c: c["per_case_unstable_steps"].__setitem__(0, 1), "unstable-step"),
@@ -508,7 +722,7 @@ def test_v1_and_v2_audit_receipts_refused_for_v2_1_comparison(monkeypatch, schem
 
 
 def completed_manifest(monkeypatch, tmp_path, disagreements, claims, qualified, completed=(8192,), unstable=None,
-                       capture_claims=None):
+                       capture_claims=None, impossible_capture_counts=None):
     """Whole-manifest validation with synthetic evidence; no dummy OM is written."""
     objects = {}
     manifest = json.loads(json.dumps(MANIFEST))
@@ -517,7 +731,9 @@ def completed_manifest(monkeypatch, tmp_path, disagreements, claims, qualified, 
         if context not in completed:
             continue
         report = comparison_report(context, "synthetic-test-only", disagreements[context],
-                                   () if unstable is None else unstable.get(context, ()))
+                                   () if unstable is None else unstable.get(context, ()),
+                                   None if impossible_capture_counts is None
+                                   else impossible_capture_counts.get(context))
         objects[f"evidence/ctx{context}/comparison.json"] = report
         objects[f"evidence/ctx{context}/independent-audit.json"] = audit_receipt(f"synthetic-report-{context}")
         row.update(camera_om_status="AVAILABLE", camera_om={
@@ -627,6 +843,67 @@ def test_eos_decision_is_a_counted_forced_step(monkeypatch, draft):
     report["consensus"] = consensus_block(report["cases"])
     passed, count, _, summary = target.completed_evidence(Path("."), synthetic_context(monkeypatch, report, audit_receipt()), GOLDEN, {})
     assert count == 361 and passed is False and summary["unstable_steps_total"] == 1
+
+
+def test_eos_step_disagreement_is_a_miss_at_case_level():
+    """The last golden id of a case IS its EOS decision; a consensus flip there costs one step."""
+    golden_ids = GOLDEN["cases"][0]["generated_ids"]
+    case = case_report()
+    assert case["forced_device_top1_token_ids"][-1] == golden_ids[-1] == 130073
+    case["forced_device_top1_token_ids"][-1] = (golden_ids[-1] + 7) % 130560
+    result = compare(case)
+    assert result["forced_top1_agreement_count"] == result["forced_steps"] - 1
+    assert result["unstable_steps"] == 0
+    # The free arm is untouched: only the forced EOS decision moved, and it still counts.
+    assert result["report"]["free_token_ids_exact"] and result["report"]["free_eos_exact"]
+
+
+def test_eos_step_null_is_a_miss_at_case_level():
+    """No 2-of-3 majority on the EOS decision: the step is null and counts as a disagreement."""
+    case = case_report()
+    case["forced_device_top1_token_ids"][-1] = None
+    result = target.compare_case(case, GOLDEN["cases"][0], 1)
+    assert result["unstable_steps"] == 1
+    assert result["forced_top1_agreement_count"] == result["forced_steps"] - 1
+    assert result["report"]["free_eos_exact"] and result["report"]["free_token_ids_exact"]
+    for claimed in (0, 2):
+        with pytest.raises(ValueError, match="unstable-step count"):
+            target.compare_case(case, GOLDEN["cases"][0], claimed)
+
+
+@pytest.mark.parametrize("error", [
+    RecursionError("maximum recursion depth exceeded while decoding a JSON object"),
+    OverflowError("int too large to convert"),
+    MemoryError(),
+    RuntimeError("unexpected"),
+])
+def test_main_keeps_the_rejected_json_contract_for_any_failure(draft, capsys, monkeypatch, error):
+    """Every failure -- not just the listed data errors -- prints the REJECTED line and exits 1."""
+    def explode(*_args, **_kwargs):
+        raise error
+    monkeypatch.setattr(target, "validate", explode)
+    assert target.main(["--manifest", str(draft)]) == 1
+    assert json.loads(capsys.readouterr().out) == {"status": "REJECTED", "qualified": False,
+                                                   "error": str(error)}
+
+
+@pytest.mark.parametrize("error", [KeyboardInterrupt(), SystemExit(2)])
+def test_main_does_not_swallow_interpreter_shutdown(draft, monkeypatch, error):
+    """Operator interrupt / interpreter exit is not an evidence verdict and must propagate."""
+    def explode(*_args, **_kwargs):
+        raise error
+    monkeypatch.setattr(target, "validate", explode)
+    with pytest.raises(type(error)):
+        target.main(["--manifest", str(draft)])
+
+
+def test_deeply_nested_manifest_is_rejected_as_json(tmp_path, capsys):
+    """A hostile manifest that blows the recursion limit still honours the REJECTED contract."""
+    path = tmp_path / "manifest.json"
+    path.write_text("[" * 20000 + "]" * 20000)
+    assert target.main(["--manifest", str(path), "--check-only"]) == 1
+    out = json.loads(capsys.readouterr().out)
+    assert out["status"] == "REJECTED" and out["qualified"] is False
 
 
 def test_non_string_om_path_is_rejected_as_json(draft, capsys):

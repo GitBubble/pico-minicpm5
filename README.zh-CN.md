@@ -353,17 +353,42 @@ ssh root@192.168.137.100 \
 runtime 包在 `app/bin/` 提供 AArch64 executor，源码与 Makefile 在
 `app/native/`。`app/lib/` 是板端加载 OM 所需的运行库，不是 ATC/DDK。
 
-## 直接使用与 OpenClaw 预览
+## OpenAI 兼容 API
 
-已发布的 `ctx1024` profile **不**满足 OpenClaw 对本地模型 4096 token 上下文
-下限的要求，不得宣传为 OpenClaw-ready 发行包。已经另行部署了兼容服务的
-用户可以参考详细中文指南。当前唯一成文的 native JSONL 路径是非生产的 C4096
-split-runner 开发预览；C8192 native OM 到 OpenClaw 的链路尚未闭环：
+`app/openclaw/src/openai_service.py` 是 native runner 前面的一层小 HTTP 门面，
+任何会说 OpenAI chat completions 的客户端都能直接连板子：
 
-- [MiniCPM5 服务接入 OpenClaw：普通用户使用指南（预览；当前无公开 OpenClaw-ready Asset）](docs/OPENCLAW_USAGE.zh-CN.md)
+| 端点 | |
+|---|---|
+| `POST /v1/chat/completions` | `messages`、`stream`（SSE）、`tools`、`tool_choice`、`temperature`、`max_tokens`、`stop` |
+| `GET /v1/models` | 提供的模型 id |
+| `GET /healthz` | 存活探针 |
 
-指南从安全的纯文字路径开始，使用隔离的 OpenClaw profile，把未鉴权的模型端点
-保持在回环地址，并明确记录剩余的 native-OM 与工具调用发布阻塞项。
+```bash
+python3 app/openclaw/src/openai_service.py \
+  --runner-socket "$RUNNER_SOCK" \
+  --tokenizer-json "$PICO_HOME/assets/tokenizer.json" \
+  --chat-template  "$PICO_HOME/assets/chat_template.jinja" \
+  --context-window 8192 --host 127.0.0.1 --port 8000
+```
+
+模板渲染与分词由服务持有，模型与打包 KV 由 native runner 持有。服务一次只跑
+一个生成，并且从不自己执行工具——`--enable-tools` 模式下它只把经严格校验的
+MiniCPM5 工具 XML 翻译成 OpenAI `tool_calls` 交回调用方。
+
+**已闭环。** 2026-08-27 板端：native OM → JSONL runner →
+`/v1/chat/completions`（非流式、SSE、HTTP 层工具往返）→ OpenClaw 2026.7.1
+`infer` 与 `agent --local`，在 `ctx8192` 与 `ctx16384` 两档上均通过。契约超时
+必须提到 1800 s；在这样的 token 速率下 OpenClaw 的 600 s 默认值会超时，而服务
+本身无过错。
+
+**尚未闭环。** OpenClaw 驱动 native OM 做**工具**调用的端到端资格证据还没有
+——上面那条 HTTP 层往返是我们的服务，不是 OpenClaw 的 agent 循环。另外已发布的
+`ctx1024` profile 不满足 OpenClaw 对本地模型 4096 token 上下文下限的要求，
+不得宣传为 OpenClaw-ready 发行包。
+
+- [MiniCPM5 服务接入 OpenClaw：普通用户使用指南](docs/OPENCLAW_USAGE.zh-CN.md)
+  ——隔离的 OpenClaw profile、未鉴权端点保持在回环地址，以及本节所概括的闭环表。
 
 ## 从源码构建
 

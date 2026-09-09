@@ -392,20 +392,46 @@ separate applications. For a one-shot completion use
 The explicit `--prompt` and `--interactive` options retain the legacy raw-text
 completion mode for compatibility.
 
-## Direct use and OpenClaw preview
+## OpenAI-compatible API
 
-The published `ctx1024` profile does **not** meet OpenClaw's 4096-token
-local-model floor. It must not be advertised as an
-OpenClaw-ready bundle. Users who have a separately deployed compatible service
-can follow the detailed Chinese guide. The only currently documented native
-JSONL path is the non-production C4096 split-runner preview; C8192 native OM to
-OpenClaw is not yet closed:
+`app/openclaw/src/openai_service.py` is a small HTTP facade in front of the
+native runner, so anything that speaks OpenAI chat completions can talk to the
+board:
 
-- [MiniCPM5 服务接入 OpenClaw：普通用户使用指南（预览；当前无公开 OpenClaw-ready Asset）](docs/OPENCLAW_USAGE.zh-CN.md)
+| Endpoint | |
+|---|---|
+| `POST /v1/chat/completions` | `messages`, `stream` (SSE), `tools`, `tool_choice`, `temperature`, `max_tokens`, `stop` |
+| `GET /v1/models` | the served model id |
+| `GET /healthz` | liveness |
 
-The guide starts with the safe text-only path, uses an isolated OpenClaw
-profile, keeps the unauthenticated model endpoint on loopback, and records the
-remaining native-OM and tool-call release blockers explicitly.
+```bash
+python3 app/openclaw/src/openai_service.py \
+  --runner-socket "$RUNNER_SOCK" \
+  --tokenizer-json "$PICO_HOME/assets/tokenizer.json" \
+  --chat-template  "$PICO_HOME/assets/chat_template.jinja" \
+  --context-window 8192 --host 127.0.0.1 --port 8000
+```
+
+The service owns templating and tokenization; the native runner owns the model
+and its packed KV. It runs one generation at a time and never executes a tool
+itself — in `--enable-tools` mode it translates strictly validated MiniCPM5
+tool XML into OpenAI `tool_calls` and hands them back to the caller.
+
+**What is closed.** On 2026-08-27, on the board: native OM → JSONL runner →
+`/v1/chat/completions` (non-stream, SSE, and an HTTP-level tool round-trip) →
+OpenClaw 2026.7.1 `infer` and `agent --local`, on both `ctx8192` and
+`ctx16384`. The contract timeout has to be raised to 1800 s; at these token
+rates OpenClaw's 600 s default expires with the service blameless.
+
+**What is not.** OpenClaw driving native-OM *tool* calls end to end has no
+qualification evidence yet — the HTTP-level round-trip above is our service,
+not OpenClaw's agent loop. And the published `ctx1024` profile does not meet
+OpenClaw's 4096-token local-model floor, so it must not be advertised as an
+OpenClaw-ready bundle.
+
+- [MiniCPM5 服务接入 OpenClaw：普通用户使用指南](docs/OPENCLAW_USAGE.zh-CN.md)
+  (Chinese only) — isolated OpenClaw profile, unauthenticated endpoint kept on
+  loopback, and the closure table this section summarises.
 
 ## Quick start
 

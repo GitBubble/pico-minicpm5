@@ -388,7 +388,8 @@ MiniCPM5 工具 XML 翻译成 OpenAI `tool_calls` 交回调用方。
 不得宣传为 OpenClaw-ready 发行包。
 
 - [MiniCPM5 服务接入 OpenClaw：普通用户使用指南](docs/OPENCLAW_USAGE.zh-CN.md)
-  ——隔离的 OpenClaw profile、未鉴权端点保持在回环地址，以及本节所概括的闭环表。
+  （[English](docs/OPENCLAW_USAGE.md)）——隔离的 OpenClaw profile、未鉴权端点
+  保持在回环地址，以及本节所概括的闭环表。
 
 ## 从源码构建
 

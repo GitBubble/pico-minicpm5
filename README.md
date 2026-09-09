@@ -429,9 +429,10 @@ not OpenClaw's agent loop. And the published `ctx1024` profile does not meet
 OpenClaw's 4096-token local-model floor, so it must not be advertised as an
 OpenClaw-ready bundle.
 
-- [MiniCPM5 服务接入 OpenClaw：普通用户使用指南](docs/OPENCLAW_USAGE.zh-CN.md)
-  (Chinese only) — isolated OpenClaw profile, unauthenticated endpoint kept on
-  loopback, and the closure table this section summarises.
+- [Connecting a MiniCPM5 service to OpenClaw](docs/OPENCLAW_USAGE.md)
+  ([中文](docs/OPENCLAW_USAGE.zh-CN.md)) — isolated OpenClaw profile,
+  unauthenticated endpoint kept on loopback, and the closure table this
+  section summarises.
 
 ## Quick start
 

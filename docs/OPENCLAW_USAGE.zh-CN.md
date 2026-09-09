@@ -1,5 +1,7 @@
 # MiniCPM5 服务接入 OpenClaw：普通用户使用指南
 
+[English](OPENCLAW_USAGE.md)
+
 本文面向已经安装 OpenClaw、希望使用本地 MiniCPM5 服务进行对话的用户。主流程默认是安全且稳定性更高的纯文字模式；工具调用单独列为实验功能。
 
 ## 先确认你使用的是哪一类发行包

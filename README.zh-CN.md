@@ -95,12 +95,38 @@ token、少了一个句号——不构成阻塞，原因见
 prefill，在本 SDK 上降不下来；队列的作用是让它不占用对话。4v 模型文件属
 owner-supplied，此处不重新分发。
 
-长 prompt 是短板：token 仍然逐个送入，512 token 的 prompt 在 ctx1024 上约需
-`41 s`。能摊薄这笔开销的 fail-closed native-prefill 调度器已经实现了
-`S128 -> S32 -> S16 -> strict S1 tail` 策略并逐请求记录决策，但当前只启用
-S1——还没有任何宽块通过数值门。详见
+长 prompt 是默认三句柄 ATC 版本的短板：token 仍然逐个送入，512 token 的 prompt 在
+ctx1024 上约需 `41 s`。能摊薄这笔开销的 fail-closed native-prefill 调度器已经实现了
+`S128 -> S32 -> S16 -> strict S1 tail` 策略并逐请求记录决策，但默认 ATC 路径当前只
+启用 S1——还没有任何 ATC 宽块通过数值门。详见
 [native prefill 契约](docs/NATIVE_PREFILL_SCHEDULER.zh-CN.md)与
 [性能板](release/perf/README.md)。
+
+### 零 ATC Native-S8 PagedAttention、B32 预填充与 1-Layer EAGLE-NPU（Euler Pi 2.0 实板）
+
+新增的零 ATC 实验性扩展（`app/src/paged/`、`app/native/fast_spec.c`、
+`experimental/zero_atc_compiler/`、`experimental/eagle_train/`）直接在 DPICO
+指令流与参数表层重构已验收的 donor OM，落地共享 **Native-S8 PagedAttention** 运行时
+（`1,023` token/页、`32K` 物理页池仅占 `383.8 MiB` MMZ、SHA-256 自动前缀缓存、B32 原生
+预填充、无损 Prompt-Lookup 与 3,304 万参数 1-Layer EAGLE-NPU + 30,720 裁剪词表 W4-PLUT
+草稿头）。**Euler Pi 2.0**（`SS928V100_SDK_V2.0.2.2`，W8 精确验证，释放后
+`MMZ delta = +0.00 MB`）端到端实测如下：
+
+| 场景（`[REAL-board]`） | `v0.2.1` S1 | Paged-S8 `off` | **Paged-S8 + 投机解码（PLD / EAGLE-NPU）** |
+|---|---:|---:|---:|
+| B32 原生预填充（1K / 4K） | `12.6 / 9.4 tok/s` | **`266.5 / 119.2 tok/s`** | **`266.5 / 119.2 tok/s`**（相对 S1 提速 `12.7×–21.2×`） |
+| 1K RAG / 代码编辑（`pld`，`110/110` 比特一致） | `9.96 tok/s` | `14.31 tok/s` | **`75.7 tok/s`**（相对 `off` `5.29×`，零额外 MMZ） |
+| 4K 长文档 RAG（`pld`，`110/110` 比特一致） | `7.81 tok/s` | `11.77 tok/s` | **`37.5 tok/s`**（前缀缓存 TTFT `8.99 s`） |
+| 代码均速（`code_lru`、`code_sort_zh`，EAGLE-NPU） | `9.96 tok/s` | `14.27 tok/s` | **`22.56 tok/s`**（`code_lru 23.41`，112-tok 达 `24.81`） |
+| 数学推理均速（`math_pool_zh`、`math_train_en`） | `9.96 tok/s` | `14.28 tok/s` | **`20.05 tok/s`**（`math_pool_zh 20.67`） |
+| 11 题严格留出集总均速（EAGLE-NPU） | `9.96 tok/s` | `14.27 tok/s` | **`17.63 tok/s`**（英文 `15.77`、中文 `15.22`） |
+| 4K 大海捞针（`5,254` tok，`QUARTZ-8419` 精准命中） | `7.81 tok/s` | `11.01 tok/s` | **`12.99` / `15.10 tok/s`（EMA）** |
+| 多轮 Turn-2 前缀缓存命中（EAGLE-NPU） | — | — | **`17.62 tok/s`**，TTFT **`372.6 ms`** |
+
+完整架构、编译规则、实板数据与 `./app/paged_chat.sh` 部署说明见：
+[PagedAttention 与 1-Layer EAGLE-NPU](docs/PAGED_ATTENTION_AND_EAGLE_NPU.zh-CN.md) ·
+[实测证据与清单](release/paged-eagle/README.zh-CN.md) ·
+预发布模型包 [`paged-eagle-20261211-r1`](https://github.com/GitBubble/pico-minicpm5/releases/tag/paged-eagle-20261211-r1)。
 
 这些数字只对应已记录的 Hi3403 配置，不代表所有 Hi3403 产品配置。上游
 checkpoint 宣称的上下文远长于此；本 Release 固定为 1024 的是 prefill 窗口，

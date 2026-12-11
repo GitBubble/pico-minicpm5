@@ -1,0 +1,337 @@
+{
+  "vocab_size": 30720,
+  "alignment": {
+    "div_160_chunk_w": 192,
+    "div_256_transpose": 120,
+    "div_1024_blockmax": 30
+  },
+  "mixture_weights": {
+    "train_onpol_expected_soft_prob": 0.55,
+    "train_tf_expected_soft_prob": 0.15,
+    "c4_en": 0.12,
+    "simp_wikizh": 0.13,
+    "stdlib_py": 0.05
+  },
+  "mandatory_tokens": 1449,
+  "comparison": {
+    "15360": {
+      "val_onpol_coverage": 0.932278,
+      "val_onpol_n": 7073,
+      "val_tf_coverage": 0.861262,
+      "val_tf_n": 20254,
+      "heldout_11_micro_coverage": 0.896591,
+      "heldout_11_macro_coverage": 0.896591,
+      "heldout_11_missed_total": 182,
+      "heldout_11_total_gen_tokens": 1760,
+      "heldout_11_by_category": {
+        "en_chat": 0.87656,
+        "zh_chat": 0.90208,
+        "code": 0.87187,
+        "reasoning": 0.95312
+      },
+      "heldout_11_per_prompt": [
+        {
+          "name": "en_chat_p3",
+          "category": "en_chat",
+          "gen_tokens": 160,
+          "covered": 140,
+          "coverage": 0.875,
+          "missed_tokens": 20
+        },
+        {
+          "name": "en_tcp",
+          "category": "en_chat",
+          "gen_tokens": 160,
+          "covered": 145,
+          "coverage": 0.90625,
+          "missed_tokens": 15
+        },
+        {
+          "name": "en_linux",
+          "category": "en_chat",
+          "gen_tokens": 160,
+          "covered": 140,
+          "coverage": 0.875,
+          "missed_tokens": 20
+        },
+        {
+          "name": "en_crypto",
+          "category": "en_chat",
+          "gen_tokens": 160,
+          "covered": 136,
+          "coverage": 0.85,
+          "missed_tokens": 24
+        },
+        {
+          "name": "zh_sky",
+          "category": "zh_chat",
+          "gen_tokens": 160,
+          "covered": 139,
+          "coverage": 0.86875,
+          "missed_tokens": 21
+        },
+        {
+          "name": "zh_db",
+          "category": "zh_chat",
+          "gen_tokens": 160,
+          "covered": 150,
+          "coverage": 0.9375,
+          "missed_tokens": 10
+        },
+        {
+          "name": "zh_os",
+          "category": "zh_chat",
+          "gen_tokens": 160,
+          "covered": 144,
+          "coverage": 0.9,
+          "missed_tokens": 16
+        },
+        {
+          "name": "code_lru",
+          "category": "code",
+          "gen_tokens": 160,
+          "covered": 128,
+          "coverage": 0.8,
+          "missed_tokens": 32
+        },
+        {
+          "name": "code_sort_zh",
+          "category": "code",
+          "gen_tokens": 160,
+          "covered": 151,
+          "coverage": 0.94375,
+          "missed_tokens": 9
+        },
+        {
+          "name": "math_train_en",
+          "category": "reasoning",
+          "gen_tokens": 160,
+          "covered": 155,
+          "coverage": 0.96875,
+          "missed_tokens": 5
+        },
+        {
+          "name": "math_pool_zh",
+          "category": "reasoning",
+          "gen_tokens": 160,
+          "covered": 150,
+          "coverage": 0.9375,
+          "missed_tokens": 10
+        }
+      ]
+    },
+    "20480": {
+      "val_onpol_coverage": 0.95193,
+      "val_onpol_n": 7073,
+      "val_tf_coverage": 0.896613,
+      "val_tf_n": 20254,
+      "heldout_11_micro_coverage": 0.925,
+      "heldout_11_macro_coverage": 0.925,
+      "heldout_11_missed_total": 132,
+      "heldout_11_total_gen_tokens": 1760,
+      "heldout_11_by_category": {
+        "en_chat": 0.92188,
+        "zh_chat": 0.92917,
+        "code": 0.89375,
+        "reasoning": 0.95625
+      },
+      "heldout_11_per_prompt": [
+        {
+          "name": "en_chat_p3",
+          "category": "en_chat",
+          "gen_tokens": 160,
+          "covered": 146,
+          "coverage": 0.9125,
+          "missed_tokens": 14
+        },
+        {
+          "name": "en_tcp",
+          "category": "en_chat",
+          "gen_tokens": 160,
+          "covered": 148,
+          "coverage": 0.925,
+          "missed_tokens": 12
+        },
+        {
+          "name": "en_linux",
+          "category": "en_chat",
+          "gen_tokens": 160,
+          "covered": 148,
+          "coverage": 0.925,
+          "missed_tokens": 12
+        },
+        {
+          "name": "en_crypto",
+          "category": "en_chat",
+          "gen_tokens": 160,
+          "covered": 148,
+          "coverage": 0.925,
+          "missed_tokens": 12
+        },
+        {
+          "name": "zh_sky",
+          "category": "zh_chat",
+          "gen_tokens": 160,
+          "covered": 141,
+          "coverage": 0.88125,
+          "missed_tokens": 19
+        },
+        {
+          "name": "zh_db",
+          "category": "zh_chat",
+          "gen_tokens": 160,
+          "covered": 155,
+          "coverage": 0.96875,
+          "missed_tokens": 5
+        },
+        {
+          "name": "zh_os",
+          "category": "zh_chat",
+          "gen_tokens": 160,
+          "covered": 150,
+          "coverage": 0.9375,
+          "missed_tokens": 10
+        },
+        {
+          "name": "code_lru",
+          "category": "code",
+          "gen_tokens": 160,
+          "covered": 133,
+          "coverage": 0.83125,
+          "missed_tokens": 27
+        },
+        {
+          "name": "code_sort_zh",
+          "category": "code",
+          "gen_tokens": 160,
+          "covered": 153,
+          "coverage": 0.95625,
+          "missed_tokens": 7
+        },
+        {
+          "name": "math_train_en",
+          "category": "reasoning",
+          "gen_tokens": 160,
+          "covered": 155,
+          "coverage": 0.96875,
+          "missed_tokens": 5
+        },
+        {
+          "name": "math_pool_zh",
+          "category": "reasoning",
+          "gen_tokens": 160,
+          "covered": 151,
+          "coverage": 0.94375,
+          "missed_tokens": 9
+        }
+      ]
+    },
+    "30720": {
+      "val_onpol_coverage": 0.975824,
+      "val_onpol_n": 7073,
+      "val_tf_coverage": 0.937988,
+      "val_tf_n": 20254,
+      "heldout_11_micro_coverage": 0.957386,
+      "heldout_11_macro_coverage": 0.957386,
+      "heldout_11_missed_total": 75,
+      "heldout_11_total_gen_tokens": 1760,
+      "heldout_11_by_category": {
+        "en_chat": 0.93906,
+        "zh_chat": 0.98542,
+        "code": 0.92812,
+        "reasoning": 0.98125
+      },
+      "heldout_11_per_prompt": [
+        {
+          "name": "en_chat_p3",
+          "category": "en_chat",
+          "gen_tokens": 160,
+          "covered": 150,
+          "coverage": 0.9375,
+          "missed_tokens": 10
+        },
+        {
+          "name": "en_tcp",
+          "category": "en_chat",
+          "gen_tokens": 160,
+          "covered": 151,
+          "coverage": 0.94375,
+          "missed_tokens": 9
+        },
+        {
+          "name": "en_linux",
+          "category": "en_chat",
+          "gen_tokens": 160,
+          "covered": 152,
+          "coverage": 0.95,
+          "missed_tokens": 8
+        },
+        {
+          "name": "en_crypto",
+          "category": "en_chat",
+          "gen_tokens": 160,
+          "covered": 148,
+          "coverage": 0.925,
+          "missed_tokens": 12
+        },
+        {
+          "name": "zh_sky",
+          "category": "zh_chat",
+          "gen_tokens": 160,
+          "covered": 154,
+          "coverage": 0.9625,
+          "missed_tokens": 6
+        },
+        {
+          "name": "zh_db",
+          "category": "zh_chat",
+          "gen_tokens": 160,
+          "covered": 160,
+          "coverage": 1.0,
+          "missed_tokens": 0
+        },
+        {
+          "name": "zh_os",
+          "category": "zh_chat",
+          "gen_tokens": 160,
+          "covered": 159,
+          "coverage": 0.99375,
+          "missed_tokens": 1
+        },
+        {
+          "name": "code_lru",
+          "category": "code",
+          "gen_tokens": 160,
+          "covered": 143,
+          "coverage": 0.89375,
+          "missed_tokens": 17
+        },
+        {
+          "name": "code_sort_zh",
+          "category": "code",
+          "gen_tokens": 160,
+          "covered": 154,
+          "coverage": 0.9625,
+          "missed_tokens": 6
+        },
+        {
+          "name": "math_train_en",
+          "category": "reasoning",
+          "gen_tokens": 160,
+          "covered": 156,
+          "coverage": 0.975,
+          "missed_tokens": 4
+        },
+        {
+          "name": "math_pool_zh",
+          "category": "reasoning",
+          "gen_tokens": 160,
+          "covered": 158,
+          "coverage": 0.9875,
+          "missed_tokens": 2
+        }
+      ]
+    }
+  },
+  "wall_sec": 12.98
+}

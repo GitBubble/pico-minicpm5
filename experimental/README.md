@@ -1,17 +1,22 @@
-# Experimental OM post-linking
+# Experimental extensions
 
 [中文](README.zh-CN.md)
 
-Binary OM post-linking is not part of the supported build pipeline.
+This directory holds extensions that sit outside the default ONNX-to-ATC
+three-handle pipeline:
 
-The accepted three-handle release composes all 24 decoder layers at the ONNX
-graph level and lets ATC allocate and compile the whole graph. Historical
-post-link experiments were useful for identifying relocation domains, but a
-general linker must simultaneously close parameter heaps and cumulative
-weight tables, all absolute branch PCs, Item graph PCs/slots/ordinals,
-TaskInfo/runtime tables and workspace declarations. Load or execute success is
-not proof that layer 1+ ran with its own parameters.
+| Subdirectory | Role | Status |
+|---|---|---|
+| [`zero_atc_compiler/`](zero_atc_compiler/README.md) | Zero-ATC PICO ISA binary compilers for Native-S8 PagedAttention (`decode`, `verify_b8`, `prefill_b32`), Batch-8 `head_flat`, 30K W4-PLUT draft head, and 1-Layer EAGLE-NPU (`w4`/`hybrid`/`w8`) | Board-verified on Euler Pi 2.0 (Hi3403/SS928V100) |
+| [`eagle_train/`](eagle_train/README.md) | Zero-leakage `V_draft = 30,720` vocabulary builder, sequence-level dataset extraction, parallel `K=4` TTT MPS training, and 11-prompt held-out oracle evaluation for `Eagle1LayerDrafter` | Verified (`95.74%` held-out vocab coverage; `17.63 tok/s` board mean, `22.56 tok/s` code) |
 
-No post-linker is shipped in v0.1.0. A future implementation belongs here only
-after it passes N=1 byte parity, N=2 liveness and parameter isolation, full
-24-layer public-output cosine `>0.98`, token exactness, and board validation.
+## Historical note on OM post-linking
+
+Binary OM post-linking of independently compiled layers is still not part of
+the default ATC three-handle build pipeline. The accepted three-handle release
+composes all 24 decoder layers at the ONNX graph level before calling ATC.
+The `zero_atc_compiler/` tools instead transform already-qualified donor OM
+executables (`decode.om`, `head_flat.om`, `layer0_ctx256.om`) at the DPICO
+instruction-stream and parameter-table level with full parity, branch
+relocation, Item-TLV patching, and board-level cosine / end-to-end verification.
+See [`docs/PAGED_ATTENTION_AND_EAGLE_NPU.md`](../docs/PAGED_ATTENTION_AND_EAGLE_NPU.md).

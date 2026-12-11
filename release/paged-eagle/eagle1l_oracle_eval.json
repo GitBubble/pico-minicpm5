@@ -1,0 +1,2640 @@
+{
+  "ckpt": "eagle1l_minicpm5.pt",
+  "arch": "eagle_1layer_v1",
+  "ckpt_epoch": 12,
+  "draft_vocab_size": 30720,
+  "head_30k_w4_plut_cos": 0.99256,
+  "eagle_w4_plut": {
+    "mean_w4_cos": 0.992106,
+    "min_w4_cos": 0.988376,
+    "per_layer": {
+      "fc_h.weight": 0.988376,
+      "fc_e.weight": 0.992709,
+      "q_proj.weight": 0.992664,
+      "k_proj.weight": 0.992618,
+      "v_proj.weight": 0.992737,
+      "o_proj.weight": 0.992697,
+      "gate_proj.weight": 0.992603,
+      "up_proj.weight": 0.992579,
+      "down_proj.weight": 0.991972
+    }
+  },
+  "eagle_k_scales": [
+    0.038267,
+    0.036825
+  ],
+  "eagle_v_scales": [
+    0.021815,
+    0.025989
+  ],
+  "silicon_timings_ms": {
+    "V1K_MS": 86.2,
+    "V4K_MS": 130.7,
+    "EAGLE_STEP_MS": 5.3,
+    "CYCLE_4STEP_1K_MS": 107.4,
+    "CYCLE_4STEP_4K_MS": 151.9,
+    "CYCLE_5STEP_1K_MS": 112.7,
+    "CYCLE_5STEP_4K_MS": 157.2
+  },
+  "evaluations": {
+    "fp16_eagle__fp16_130k": {
+      "chain_k4": {
+        "strategy": "chain_k4",
+        "n_draft_steps": 4,
+        "draft_ms": 21.2,
+        "cycle_ms_1k": 107.4,
+        "cycle_ms_4k": 151.9,
+        "micro_e_tok_per_step": 1.6162,
+        "macro_e_tok_per_step": 1.6563,
+        "tps_1k": 15.05,
+        "tps_4k": 10.64,
+        "accept_hist_0_to_7": [
+          687,
+          242,
+          89,
+          33,
+          38,
+          0,
+          0,
+          0
+        ],
+        "by_category": {
+          "en_chat": {
+            "e_tok_per_step": 1.5385,
+            "tps_1k": 14.32,
+            "tps_4k": 10.13
+          },
+          "zh_chat": {
+            "e_tok_per_step": 1.4769,
+            "tps_1k": 13.75,
+            "tps_4k": 9.72
+          },
+          "code": {
+            "e_tok_per_step": 2.0779,
+            "tps_1k": 19.35,
+            "tps_4k": 13.68
+          },
+          "reasoning": {
+            "e_tok_per_step": 1.6495,
+            "tps_1k": 15.36,
+            "tps_4k": 10.86
+          }
+        },
+        "per_prompt": [
+          {
+            "name": "en_chat_p3",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 120,
+            "e_tok_per_step": 1.3333,
+            "tps_1k": 12.41,
+            "tps_4k": 8.78
+          },
+          {
+            "name": "en_tcp",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 103,
+            "e_tok_per_step": 1.5534,
+            "tps_1k": 14.46,
+            "tps_4k": 10.23
+          },
+          {
+            "name": "en_linux",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 101,
+            "e_tok_per_step": 1.5842,
+            "tps_1k": 14.75,
+            "tps_4k": 10.43
+          },
+          {
+            "name": "en_crypto",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 92,
+            "e_tok_per_step": 1.7391,
+            "tps_1k": 16.19,
+            "tps_4k": 11.45
+          },
+          {
+            "name": "zh_sky",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 131,
+            "e_tok_per_step": 1.2214,
+            "tps_1k": 11.37,
+            "tps_4k": 8.04
+          },
+          {
+            "name": "zh_db",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 94,
+            "e_tok_per_step": 1.7021,
+            "tps_1k": 15.85,
+            "tps_4k": 11.21
+          },
+          {
+            "name": "zh_os",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 100,
+            "e_tok_per_step": 1.6,
+            "tps_1k": 14.9,
+            "tps_4k": 10.53
+          },
+          {
+            "name": "code_lru",
+            "category": "code",
+            "gen_tokens": 160,
+            "steps": 71,
+            "e_tok_per_step": 2.2535,
+            "tps_1k": 20.98,
+            "tps_4k": 14.84
+          },
+          {
+            "name": "code_sort_zh",
+            "category": "code",
+            "gen_tokens": 160,
+            "steps": 83,
+            "e_tok_per_step": 1.9277,
+            "tps_1k": 17.95,
+            "tps_4k": 12.69
+          },
+          {
+            "name": "math_train_en",
+            "category": "reasoning",
+            "gen_tokens": 160,
+            "steps": 101,
+            "e_tok_per_step": 1.5842,
+            "tps_1k": 14.75,
+            "tps_4k": 10.43
+          },
+          {
+            "name": "math_pool_zh",
+            "category": "reasoning",
+            "gen_tokens": 160,
+            "steps": 93,
+            "e_tok_per_step": 1.7204,
+            "tps_1k": 16.02,
+            "tps_4k": 11.33
+          }
+        ]
+      },
+      "chain_k5": {
+        "strategy": "chain_k5",
+        "n_draft_steps": 5,
+        "draft_ms": 26.5,
+        "cycle_ms_1k": 112.7,
+        "cycle_ms_4k": 157.2,
+        "micro_e_tok_per_step": 1.6281,
+        "macro_e_tok_per_step": 1.6731,
+        "tps_1k": 14.45,
+        "tps_4k": 10.36,
+        "accept_hist_0_to_7": [
+          681,
+          244,
+          88,
+          31,
+          19,
+          18,
+          0,
+          0
+        ],
+        "by_category": {
+          "en_chat": {
+            "e_tok_per_step": 1.5422,
+            "tps_1k": 13.68,
+            "tps_4k": 9.81
+          },
+          "zh_chat": {
+            "e_tok_per_step": 1.4861,
+            "tps_1k": 13.19,
+            "tps_4k": 9.45
+          },
+          "code": {
+            "e_tok_per_step": 2.1192,
+            "tps_1k": 18.8,
+            "tps_4k": 13.48
+          },
+          "reasoning": {
+            "e_tok_per_step": 1.6667,
+            "tps_1k": 14.79,
+            "tps_4k": 10.6
+          }
+        },
+        "per_prompt": [
+          {
+            "name": "en_chat_p3",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 120,
+            "e_tok_per_step": 1.3333,
+            "tps_1k": 11.83,
+            "tps_4k": 8.48
+          },
+          {
+            "name": "en_tcp",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 102,
+            "e_tok_per_step": 1.5686,
+            "tps_1k": 13.92,
+            "tps_4k": 9.98
+          },
+          {
+            "name": "en_linux",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 101,
+            "e_tok_per_step": 1.5842,
+            "tps_1k": 14.06,
+            "tps_4k": 10.08
+          },
+          {
+            "name": "en_crypto",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 92,
+            "e_tok_per_step": 1.7391,
+            "tps_1k": 15.43,
+            "tps_4k": 11.06
+          },
+          {
+            "name": "zh_sky",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 131,
+            "e_tok_per_step": 1.2214,
+            "tps_1k": 10.84,
+            "tps_4k": 7.77
+          },
+          {
+            "name": "zh_db",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 94,
+            "e_tok_per_step": 1.7021,
+            "tps_1k": 15.1,
+            "tps_4k": 10.83
+          },
+          {
+            "name": "zh_os",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 98,
+            "e_tok_per_step": 1.6327,
+            "tps_1k": 14.49,
+            "tps_4k": 10.39
+          },
+          {
+            "name": "code_lru",
+            "category": "code",
+            "gen_tokens": 160,
+            "steps": 68,
+            "e_tok_per_step": 2.3529,
+            "tps_1k": 20.88,
+            "tps_4k": 14.97
+          },
+          {
+            "name": "code_sort_zh",
+            "category": "code",
+            "gen_tokens": 160,
+            "steps": 83,
+            "e_tok_per_step": 1.9277,
+            "tps_1k": 17.1,
+            "tps_4k": 12.26
+          },
+          {
+            "name": "math_train_en",
+            "category": "reasoning",
+            "gen_tokens": 160,
+            "steps": 101,
+            "e_tok_per_step": 1.5842,
+            "tps_1k": 14.06,
+            "tps_4k": 10.08
+          },
+          {
+            "name": "math_pool_zh",
+            "category": "reasoning",
+            "gen_tokens": 160,
+            "steps": 91,
+            "e_tok_per_step": 1.7582,
+            "tps_1k": 15.6,
+            "tps_4k": 11.18
+          }
+        ]
+      },
+      "tree_3step_7node": {
+        "strategy": "tree_3step_7node",
+        "n_draft_steps": 3,
+        "draft_ms": 15.9,
+        "cycle_ms_1k": 102.1,
+        "cycle_ms_4k": 146.6,
+        "micro_e_tok_per_step": 1.9362,
+        "macro_e_tok_per_step": 1.9737,
+        "tps_1k": 18.96,
+        "tps_4k": 13.21,
+        "accept_hist_0_to_7": [
+          375,
+          316,
+          119,
+          99,
+          0,
+          0,
+          0,
+          0
+        ],
+        "by_category": {
+          "en_chat": {
+            "e_tok_per_step": 1.8713,
+            "tps_1k": 18.33,
+            "tps_4k": 12.76
+          },
+          "zh_chat": {
+            "e_tok_per_step": 1.7647,
+            "tps_1k": 17.28,
+            "tps_4k": 12.04
+          },
+          "code": {
+            "e_tok_per_step": 2.3704,
+            "tps_1k": 23.22,
+            "tps_4k": 16.17
+          },
+          "reasoning": {
+            "e_tok_per_step": 2.0,
+            "tps_1k": 19.59,
+            "tps_4k": 13.64
+          }
+        },
+        "per_prompt": [
+          {
+            "name": "en_chat_p3",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 99,
+            "e_tok_per_step": 1.6162,
+            "tps_1k": 15.83,
+            "tps_4k": 11.02
+          },
+          {
+            "name": "en_tcp",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 83,
+            "e_tok_per_step": 1.9277,
+            "tps_1k": 18.88,
+            "tps_4k": 13.15
+          },
+          {
+            "name": "en_linux",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 82,
+            "e_tok_per_step": 1.9512,
+            "tps_1k": 19.11,
+            "tps_4k": 13.31
+          },
+          {
+            "name": "en_crypto",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 78,
+            "e_tok_per_step": 2.0513,
+            "tps_1k": 20.09,
+            "tps_4k": 13.99
+          },
+          {
+            "name": "zh_sky",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 110,
+            "e_tok_per_step": 1.4545,
+            "tps_1k": 14.25,
+            "tps_4k": 9.92
+          },
+          {
+            "name": "zh_db",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 76,
+            "e_tok_per_step": 2.1053,
+            "tps_1k": 20.62,
+            "tps_4k": 14.36
+          },
+          {
+            "name": "zh_os",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 86,
+            "e_tok_per_step": 1.8605,
+            "tps_1k": 18.22,
+            "tps_4k": 12.69
+          },
+          {
+            "name": "code_lru",
+            "category": "code",
+            "gen_tokens": 160,
+            "steps": 66,
+            "e_tok_per_step": 2.4242,
+            "tps_1k": 23.74,
+            "tps_4k": 16.54
+          },
+          {
+            "name": "code_sort_zh",
+            "category": "code",
+            "gen_tokens": 160,
+            "steps": 69,
+            "e_tok_per_step": 2.3188,
+            "tps_1k": 22.71,
+            "tps_4k": 15.82
+          },
+          {
+            "name": "math_train_en",
+            "category": "reasoning",
+            "gen_tokens": 160,
+            "steps": 79,
+            "e_tok_per_step": 2.0253,
+            "tps_1k": 19.84,
+            "tps_4k": 13.82
+          },
+          {
+            "name": "math_pool_zh",
+            "category": "reasoning",
+            "gen_tokens": 160,
+            "steps": 81,
+            "e_tok_per_step": 1.9753,
+            "tps_1k": 19.35,
+            "tps_4k": 13.47
+          }
+        ]
+      },
+      "tree_4step_7node": {
+        "strategy": "tree_4step_7node",
+        "n_draft_steps": 4,
+        "draft_ms": 21.2,
+        "cycle_ms_1k": 107.4,
+        "cycle_ms_4k": 151.9,
+        "micro_e_tok_per_step": 1.9577,
+        "macro_e_tok_per_step": 2.0009,
+        "tps_1k": 18.23,
+        "tps_4k": 12.89,
+        "accept_hist_0_to_7": [
+          377,
+          318,
+          110,
+          53,
+          41,
+          0,
+          0,
+          0
+        ],
+        "by_category": {
+          "en_chat": {
+            "e_tok_per_step": 1.8768,
+            "tps_1k": 17.48,
+            "tps_4k": 12.36
+          },
+          "zh_chat": {
+            "e_tok_per_step": 1.791,
+            "tps_1k": 16.68,
+            "tps_4k": 11.79
+          },
+          "code": {
+            "e_tok_per_step": 2.4242,
+            "tps_1k": 22.57,
+            "tps_4k": 15.96
+          },
+          "reasoning": {
+            "e_tok_per_step": 2.0253,
+            "tps_1k": 18.86,
+            "tps_4k": 13.33
+          }
+        },
+        "per_prompt": [
+          {
+            "name": "en_chat_p3",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 99,
+            "e_tok_per_step": 1.6162,
+            "tps_1k": 15.05,
+            "tps_4k": 10.64
+          },
+          {
+            "name": "en_tcp",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 83,
+            "e_tok_per_step": 1.9277,
+            "tps_1k": 17.95,
+            "tps_4k": 12.69
+          },
+          {
+            "name": "en_linux",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 83,
+            "e_tok_per_step": 1.9277,
+            "tps_1k": 17.95,
+            "tps_4k": 12.69
+          },
+          {
+            "name": "en_crypto",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 76,
+            "e_tok_per_step": 2.1053,
+            "tps_1k": 19.6,
+            "tps_4k": 13.86
+          },
+          {
+            "name": "zh_sky",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 110,
+            "e_tok_per_step": 1.4545,
+            "tps_1k": 13.54,
+            "tps_4k": 9.58
+          },
+          {
+            "name": "zh_db",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 75,
+            "e_tok_per_step": 2.1333,
+            "tps_1k": 19.86,
+            "tps_4k": 14.04
+          },
+          {
+            "name": "zh_os",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 83,
+            "e_tok_per_step": 1.9277,
+            "tps_1k": 17.95,
+            "tps_4k": 12.69
+          },
+          {
+            "name": "code_lru",
+            "category": "code",
+            "gen_tokens": 160,
+            "steps": 62,
+            "e_tok_per_step": 2.5806,
+            "tps_1k": 24.03,
+            "tps_4k": 16.99
+          },
+          {
+            "name": "code_sort_zh",
+            "category": "code",
+            "gen_tokens": 160,
+            "steps": 70,
+            "e_tok_per_step": 2.2857,
+            "tps_1k": 21.28,
+            "tps_4k": 15.05
+          },
+          {
+            "name": "math_train_en",
+            "category": "reasoning",
+            "gen_tokens": 160,
+            "steps": 78,
+            "e_tok_per_step": 2.0513,
+            "tps_1k": 19.1,
+            "tps_4k": 13.5
+          },
+          {
+            "name": "math_pool_zh",
+            "category": "reasoning",
+            "gen_tokens": 160,
+            "steps": 80,
+            "e_tok_per_step": 2.0,
+            "tps_1k": 18.62,
+            "tps_4k": 13.17
+          }
+        ]
+      },
+      "tree_4step_B3_7node": {
+        "strategy": "tree_4step_B3_7node",
+        "n_draft_steps": 4,
+        "draft_ms": 21.2,
+        "cycle_ms_1k": 107.4,
+        "cycle_ms_4k": 151.9,
+        "micro_e_tok_per_step": 1.9643,
+        "macro_e_tok_per_step": 2.0086,
+        "tps_1k": 18.29,
+        "tps_4k": 12.93,
+        "accept_hist_0_to_7": [
+          376,
+          312,
+          113,
+          54,
+          41,
+          0,
+          0,
+          0
+        ],
+        "by_category": {
+          "en_chat": {
+            "e_tok_per_step": 1.8768,
+            "tps_1k": 17.48,
+            "tps_4k": 12.36
+          },
+          "zh_chat": {
+            "e_tok_per_step": 1.8045,
+            "tps_1k": 16.8,
+            "tps_4k": 11.88
+          },
+          "code": {
+            "e_tok_per_step": 2.4615,
+            "tps_1k": 22.92,
+            "tps_4k": 16.2
+          },
+          "reasoning": {
+            "e_tok_per_step": 2.0126,
+            "tps_1k": 18.74,
+            "tps_4k": 13.25
+          }
+        },
+        "per_prompt": [
+          {
+            "name": "en_chat_p3",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 99,
+            "e_tok_per_step": 1.6162,
+            "tps_1k": 15.05,
+            "tps_4k": 10.64
+          },
+          {
+            "name": "en_tcp",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 83,
+            "e_tok_per_step": 1.9277,
+            "tps_1k": 17.95,
+            "tps_4k": 12.69
+          },
+          {
+            "name": "en_linux",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 83,
+            "e_tok_per_step": 1.9277,
+            "tps_1k": 17.95,
+            "tps_4k": 12.69
+          },
+          {
+            "name": "en_crypto",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 76,
+            "e_tok_per_step": 2.1053,
+            "tps_1k": 19.6,
+            "tps_4k": 13.86
+          },
+          {
+            "name": "zh_sky",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 109,
+            "e_tok_per_step": 1.4679,
+            "tps_1k": 13.67,
+            "tps_4k": 9.66
+          },
+          {
+            "name": "zh_db",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 74,
+            "e_tok_per_step": 2.1622,
+            "tps_1k": 20.13,
+            "tps_4k": 14.23
+          },
+          {
+            "name": "zh_os",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 83,
+            "e_tok_per_step": 1.9277,
+            "tps_1k": 17.95,
+            "tps_4k": 12.69
+          },
+          {
+            "name": "code_lru",
+            "category": "code",
+            "gen_tokens": 160,
+            "steps": 62,
+            "e_tok_per_step": 2.5806,
+            "tps_1k": 24.03,
+            "tps_4k": 16.99
+          },
+          {
+            "name": "code_sort_zh",
+            "category": "code",
+            "gen_tokens": 160,
+            "steps": 68,
+            "e_tok_per_step": 2.3529,
+            "tps_1k": 21.91,
+            "tps_4k": 15.49
+          },
+          {
+            "name": "math_train_en",
+            "category": "reasoning",
+            "gen_tokens": 160,
+            "steps": 78,
+            "e_tok_per_step": 2.0513,
+            "tps_1k": 19.1,
+            "tps_4k": 13.5
+          },
+          {
+            "name": "math_pool_zh",
+            "category": "reasoning",
+            "gen_tokens": 160,
+            "steps": 81,
+            "e_tok_per_step": 1.9753,
+            "tps_1k": 18.39,
+            "tps_4k": 13.0
+          }
+        ]
+      },
+      "tree_5step_7node": {
+        "strategy": "tree_5step_7node",
+        "n_draft_steps": 5,
+        "draft_ms": 26.5,
+        "cycle_ms_1k": 112.7,
+        "cycle_ms_4k": 157.2,
+        "micro_e_tok_per_step": 1.9621,
+        "macro_e_tok_per_step": 2.0057,
+        "tps_1k": 17.41,
+        "tps_4k": 12.48,
+        "accept_hist_0_to_7": [
+          379,
+          313,
+          119,
+          50,
+          18,
+          18,
+          0,
+          0
+        ],
+        "by_category": {
+          "en_chat": {
+            "e_tok_per_step": 1.8824,
+            "tps_1k": 16.7,
+            "tps_4k": 11.97
+          },
+          "zh_chat": {
+            "e_tok_per_step": 1.7978,
+            "tps_1k": 15.95,
+            "tps_4k": 11.44
+          },
+          "code": {
+            "e_tok_per_step": 2.3881,
+            "tps_1k": 21.19,
+            "tps_4k": 15.19
+          },
+          "reasoning": {
+            "e_tok_per_step": 2.0513,
+            "tps_1k": 18.2,
+            "tps_4k": 13.05
+          }
+        },
+        "per_prompt": [
+          {
+            "name": "en_chat_p3",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 99,
+            "e_tok_per_step": 1.6162,
+            "tps_1k": 14.34,
+            "tps_4k": 10.28
+          },
+          {
+            "name": "en_tcp",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 83,
+            "e_tok_per_step": 1.9277,
+            "tps_1k": 17.1,
+            "tps_4k": 12.26
+          },
+          {
+            "name": "en_linux",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 82,
+            "e_tok_per_step": 1.9512,
+            "tps_1k": 17.31,
+            "tps_4k": 12.41
+          },
+          {
+            "name": "en_crypto",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 76,
+            "e_tok_per_step": 2.1053,
+            "tps_1k": 18.68,
+            "tps_4k": 13.39
+          },
+          {
+            "name": "zh_sky",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 110,
+            "e_tok_per_step": 1.4545,
+            "tps_1k": 12.91,
+            "tps_4k": 9.25
+          },
+          {
+            "name": "zh_db",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 74,
+            "e_tok_per_step": 2.1622,
+            "tps_1k": 19.19,
+            "tps_4k": 13.75
+          },
+          {
+            "name": "zh_os",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 83,
+            "e_tok_per_step": 1.9277,
+            "tps_1k": 17.1,
+            "tps_4k": 12.26
+          },
+          {
+            "name": "code_lru",
+            "category": "code",
+            "gen_tokens": 160,
+            "steps": 61,
+            "e_tok_per_step": 2.623,
+            "tps_1k": 23.27,
+            "tps_4k": 16.69
+          },
+          {
+            "name": "code_sort_zh",
+            "category": "code",
+            "gen_tokens": 160,
+            "steps": 73,
+            "e_tok_per_step": 2.1918,
+            "tps_1k": 19.45,
+            "tps_4k": 13.94
+          },
+          {
+            "name": "math_train_en",
+            "category": "reasoning",
+            "gen_tokens": 160,
+            "steps": 78,
+            "e_tok_per_step": 2.0513,
+            "tps_1k": 18.2,
+            "tps_4k": 13.05
+          },
+          {
+            "name": "math_pool_zh",
+            "category": "reasoning",
+            "gen_tokens": 160,
+            "steps": 78,
+            "e_tok_per_step": 2.0513,
+            "tps_1k": 18.2,
+            "tps_4k": 13.05
+          }
+        ]
+      }
+    },
+    "fp16_eagle__fp16_30k": {
+      "chain_k4": {
+        "strategy": "chain_k4",
+        "n_draft_steps": 4,
+        "draft_ms": 21.2,
+        "cycle_ms_1k": 107.4,
+        "cycle_ms_4k": 151.9,
+        "micro_e_tok_per_step": 1.6176,
+        "macro_e_tok_per_step": 1.6565,
+        "tps_1k": 15.06,
+        "tps_4k": 10.65,
+        "accept_hist_0_to_7": [
+          684,
+          244,
+          90,
+          32,
+          38,
+          0,
+          0,
+          0
+        ],
+        "by_category": {
+          "en_chat": {
+            "e_tok_per_step": 1.5422,
+            "tps_1k": 14.36,
+            "tps_4k": 10.15
+          },
+          "zh_chat": {
+            "e_tok_per_step": 1.4769,
+            "tps_1k": 13.75,
+            "tps_4k": 9.72
+          },
+          "code": {
+            "e_tok_per_step": 2.0645,
+            "tps_1k": 19.22,
+            "tps_4k": 13.59
+          },
+          "reasoning": {
+            "e_tok_per_step": 1.658,
+            "tps_1k": 15.44,
+            "tps_4k": 10.92
+          }
+        },
+        "per_prompt": [
+          {
+            "name": "en_chat_p3",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 120,
+            "e_tok_per_step": 1.3333,
+            "tps_1k": 12.41,
+            "tps_4k": 8.78
+          },
+          {
+            "name": "en_tcp",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 102,
+            "e_tok_per_step": 1.5686,
+            "tps_1k": 14.61,
+            "tps_4k": 10.33
+          },
+          {
+            "name": "en_linux",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 101,
+            "e_tok_per_step": 1.5842,
+            "tps_1k": 14.75,
+            "tps_4k": 10.43
+          },
+          {
+            "name": "en_crypto",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 92,
+            "e_tok_per_step": 1.7391,
+            "tps_1k": 16.19,
+            "tps_4k": 11.45
+          },
+          {
+            "name": "zh_sky",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 131,
+            "e_tok_per_step": 1.2214,
+            "tps_1k": 11.37,
+            "tps_4k": 8.04
+          },
+          {
+            "name": "zh_db",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 94,
+            "e_tok_per_step": 1.7021,
+            "tps_1k": 15.85,
+            "tps_4k": 11.21
+          },
+          {
+            "name": "zh_os",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 100,
+            "e_tok_per_step": 1.6,
+            "tps_1k": 14.9,
+            "tps_4k": 10.53
+          },
+          {
+            "name": "code_lru",
+            "category": "code",
+            "gen_tokens": 160,
+            "steps": 72,
+            "e_tok_per_step": 2.2222,
+            "tps_1k": 20.69,
+            "tps_4k": 14.63
+          },
+          {
+            "name": "code_sort_zh",
+            "category": "code",
+            "gen_tokens": 160,
+            "steps": 83,
+            "e_tok_per_step": 1.9277,
+            "tps_1k": 17.95,
+            "tps_4k": 12.69
+          },
+          {
+            "name": "math_train_en",
+            "category": "reasoning",
+            "gen_tokens": 160,
+            "steps": 101,
+            "e_tok_per_step": 1.5842,
+            "tps_1k": 14.75,
+            "tps_4k": 10.43
+          },
+          {
+            "name": "math_pool_zh",
+            "category": "reasoning",
+            "gen_tokens": 160,
+            "steps": 92,
+            "e_tok_per_step": 1.7391,
+            "tps_1k": 16.19,
+            "tps_4k": 11.45
+          }
+        ]
+      },
+      "chain_k5": {
+        "strategy": "chain_k5",
+        "n_draft_steps": 5,
+        "draft_ms": 26.5,
+        "cycle_ms_1k": 112.7,
+        "cycle_ms_4k": 157.2,
+        "micro_e_tok_per_step": 1.6296,
+        "macro_e_tok_per_step": 1.6732,
+        "tps_1k": 14.46,
+        "tps_4k": 10.37,
+        "accept_hist_0_to_7": [
+          678,
+          246,
+          89,
+          30,
+          19,
+          18,
+          0,
+          0
+        ],
+        "by_category": {
+          "en_chat": {
+            "e_tok_per_step": 1.5459,
+            "tps_1k": 13.72,
+            "tps_4k": 9.83
+          },
+          "zh_chat": {
+            "e_tok_per_step": 1.4861,
+            "tps_1k": 13.19,
+            "tps_4k": 9.45
+          },
+          "code": {
+            "e_tok_per_step": 2.1053,
+            "tps_1k": 18.68,
+            "tps_4k": 13.39
+          },
+          "reasoning": {
+            "e_tok_per_step": 1.6754,
+            "tps_1k": 14.87,
+            "tps_4k": 10.66
+          }
+        },
+        "per_prompt": [
+          {
+            "name": "en_chat_p3",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 120,
+            "e_tok_per_step": 1.3333,
+            "tps_1k": 11.83,
+            "tps_4k": 8.48
+          },
+          {
+            "name": "en_tcp",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 101,
+            "e_tok_per_step": 1.5842,
+            "tps_1k": 14.06,
+            "tps_4k": 10.08
+          },
+          {
+            "name": "en_linux",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 101,
+            "e_tok_per_step": 1.5842,
+            "tps_1k": 14.06,
+            "tps_4k": 10.08
+          },
+          {
+            "name": "en_crypto",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 92,
+            "e_tok_per_step": 1.7391,
+            "tps_1k": 15.43,
+            "tps_4k": 11.06
+          },
+          {
+            "name": "zh_sky",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 131,
+            "e_tok_per_step": 1.2214,
+            "tps_1k": 10.84,
+            "tps_4k": 7.77
+          },
+          {
+            "name": "zh_db",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 94,
+            "e_tok_per_step": 1.7021,
+            "tps_1k": 15.1,
+            "tps_4k": 10.83
+          },
+          {
+            "name": "zh_os",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 98,
+            "e_tok_per_step": 1.6327,
+            "tps_1k": 14.49,
+            "tps_4k": 10.39
+          },
+          {
+            "name": "code_lru",
+            "category": "code",
+            "gen_tokens": 160,
+            "steps": 69,
+            "e_tok_per_step": 2.3188,
+            "tps_1k": 20.58,
+            "tps_4k": 14.75
+          },
+          {
+            "name": "code_sort_zh",
+            "category": "code",
+            "gen_tokens": 160,
+            "steps": 83,
+            "e_tok_per_step": 1.9277,
+            "tps_1k": 17.1,
+            "tps_4k": 12.26
+          },
+          {
+            "name": "math_train_en",
+            "category": "reasoning",
+            "gen_tokens": 160,
+            "steps": 101,
+            "e_tok_per_step": 1.5842,
+            "tps_1k": 14.06,
+            "tps_4k": 10.08
+          },
+          {
+            "name": "math_pool_zh",
+            "category": "reasoning",
+            "gen_tokens": 160,
+            "steps": 90,
+            "e_tok_per_step": 1.7778,
+            "tps_1k": 15.77,
+            "tps_4k": 11.31
+          }
+        ]
+      },
+      "tree_3step_7node": {
+        "strategy": "tree_3step_7node",
+        "n_draft_steps": 3,
+        "draft_ms": 15.9,
+        "cycle_ms_1k": 102.1,
+        "cycle_ms_4k": 146.6,
+        "micro_e_tok_per_step": 1.9319,
+        "macro_e_tok_per_step": 1.9689,
+        "tps_1k": 18.92,
+        "tps_4k": 13.18,
+        "accept_hist_0_to_7": [
+          382,
+          309,
+          120,
+          100,
+          0,
+          0,
+          0,
+          0
+        ],
+        "by_category": {
+          "en_chat": {
+            "e_tok_per_step": 1.8659,
+            "tps_1k": 18.28,
+            "tps_4k": 12.73
+          },
+          "zh_chat": {
+            "e_tok_per_step": 1.7647,
+            "tps_1k": 17.28,
+            "tps_4k": 12.04
+          },
+          "code": {
+            "e_tok_per_step": 2.3704,
+            "tps_1k": 23.22,
+            "tps_4k": 16.17
+          },
+          "reasoning": {
+            "e_tok_per_step": 1.9876,
+            "tps_1k": 19.47,
+            "tps_4k": 13.56
+          }
+        },
+        "per_prompt": [
+          {
+            "name": "en_chat_p3",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 99,
+            "e_tok_per_step": 1.6162,
+            "tps_1k": 15.83,
+            "tps_4k": 11.02
+          },
+          {
+            "name": "en_tcp",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 83,
+            "e_tok_per_step": 1.9277,
+            "tps_1k": 18.88,
+            "tps_4k": 13.15
+          },
+          {
+            "name": "en_linux",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 82,
+            "e_tok_per_step": 1.9512,
+            "tps_1k": 19.11,
+            "tps_4k": 13.31
+          },
+          {
+            "name": "en_crypto",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 79,
+            "e_tok_per_step": 2.0253,
+            "tps_1k": 19.84,
+            "tps_4k": 13.82
+          },
+          {
+            "name": "zh_sky",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 110,
+            "e_tok_per_step": 1.4545,
+            "tps_1k": 14.25,
+            "tps_4k": 9.92
+          },
+          {
+            "name": "zh_db",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 76,
+            "e_tok_per_step": 2.1053,
+            "tps_1k": 20.62,
+            "tps_4k": 14.36
+          },
+          {
+            "name": "zh_os",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 86,
+            "e_tok_per_step": 1.8605,
+            "tps_1k": 18.22,
+            "tps_4k": 12.69
+          },
+          {
+            "name": "code_lru",
+            "category": "code",
+            "gen_tokens": 160,
+            "steps": 67,
+            "e_tok_per_step": 2.3881,
+            "tps_1k": 23.39,
+            "tps_4k": 16.29
+          },
+          {
+            "name": "code_sort_zh",
+            "category": "code",
+            "gen_tokens": 160,
+            "steps": 68,
+            "e_tok_per_step": 2.3529,
+            "tps_1k": 23.05,
+            "tps_4k": 16.05
+          },
+          {
+            "name": "math_train_en",
+            "category": "reasoning",
+            "gen_tokens": 160,
+            "steps": 79,
+            "e_tok_per_step": 2.0253,
+            "tps_1k": 19.84,
+            "tps_4k": 13.82
+          },
+          {
+            "name": "math_pool_zh",
+            "category": "reasoning",
+            "gen_tokens": 160,
+            "steps": 82,
+            "e_tok_per_step": 1.9512,
+            "tps_1k": 19.11,
+            "tps_4k": 13.31
+          }
+        ]
+      },
+      "tree_4step_7node": {
+        "strategy": "tree_4step_7node",
+        "n_draft_steps": 4,
+        "draft_ms": 21.2,
+        "cycle_ms_1k": 107.4,
+        "cycle_ms_4k": 151.9,
+        "micro_e_tok_per_step": 1.9491,
+        "macro_e_tok_per_step": 1.9892,
+        "tps_1k": 18.15,
+        "tps_4k": 12.83,
+        "accept_hist_0_to_7": [
+          384,
+          316,
+          108,
+          55,
+          40,
+          0,
+          0,
+          0
+        ],
+        "by_category": {
+          "en_chat": {
+            "e_tok_per_step": 1.8713,
+            "tps_1k": 17.42,
+            "tps_4k": 12.32
+          },
+          "zh_chat": {
+            "e_tok_per_step": 1.791,
+            "tps_1k": 16.68,
+            "tps_4k": 11.79
+          },
+          "code": {
+            "e_tok_per_step": 2.406,
+            "tps_1k": 22.4,
+            "tps_4k": 15.84
+          },
+          "reasoning": {
+            "e_tok_per_step": 2.0,
+            "tps_1k": 18.62,
+            "tps_4k": 13.17
+          }
+        },
+        "per_prompt": [
+          {
+            "name": "en_chat_p3",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 99,
+            "e_tok_per_step": 1.6162,
+            "tps_1k": 15.05,
+            "tps_4k": 10.64
+          },
+          {
+            "name": "en_tcp",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 83,
+            "e_tok_per_step": 1.9277,
+            "tps_1k": 17.95,
+            "tps_4k": 12.69
+          },
+          {
+            "name": "en_linux",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 82,
+            "e_tok_per_step": 1.9512,
+            "tps_1k": 18.17,
+            "tps_4k": 12.85
+          },
+          {
+            "name": "en_crypto",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 78,
+            "e_tok_per_step": 2.0513,
+            "tps_1k": 19.1,
+            "tps_4k": 13.5
+          },
+          {
+            "name": "zh_sky",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 110,
+            "e_tok_per_step": 1.4545,
+            "tps_1k": 13.54,
+            "tps_4k": 9.58
+          },
+          {
+            "name": "zh_db",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 75,
+            "e_tok_per_step": 2.1333,
+            "tps_1k": 19.86,
+            "tps_4k": 14.04
+          },
+          {
+            "name": "zh_os",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 83,
+            "e_tok_per_step": 1.9277,
+            "tps_1k": 17.95,
+            "tps_4k": 12.69
+          },
+          {
+            "name": "code_lru",
+            "category": "code",
+            "gen_tokens": 160,
+            "steps": 64,
+            "e_tok_per_step": 2.5,
+            "tps_1k": 23.28,
+            "tps_4k": 16.46
+          },
+          {
+            "name": "code_sort_zh",
+            "category": "code",
+            "gen_tokens": 160,
+            "steps": 69,
+            "e_tok_per_step": 2.3188,
+            "tps_1k": 21.59,
+            "tps_4k": 15.27
+          },
+          {
+            "name": "math_train_en",
+            "category": "reasoning",
+            "gen_tokens": 160,
+            "steps": 80,
+            "e_tok_per_step": 2.0,
+            "tps_1k": 18.62,
+            "tps_4k": 13.17
+          },
+          {
+            "name": "math_pool_zh",
+            "category": "reasoning",
+            "gen_tokens": 160,
+            "steps": 80,
+            "e_tok_per_step": 2.0,
+            "tps_1k": 18.62,
+            "tps_4k": 13.17
+          }
+        ]
+      },
+      "tree_4step_B3_7node": {
+        "strategy": "tree_4step_B3_7node",
+        "n_draft_steps": 4,
+        "draft_ms": 21.2,
+        "cycle_ms_1k": 107.4,
+        "cycle_ms_4k": 151.9,
+        "micro_e_tok_per_step": 1.9556,
+        "macro_e_tok_per_step": 1.9962,
+        "tps_1k": 18.21,
+        "tps_4k": 12.87,
+        "accept_hist_0_to_7": [
+          384,
+          307,
+          114,
+          55,
+          40,
+          0,
+          0,
+          0
+        ],
+        "by_category": {
+          "en_chat": {
+            "e_tok_per_step": 1.8713,
+            "tps_1k": 17.42,
+            "tps_4k": 12.32
+          },
+          "zh_chat": {
+            "e_tok_per_step": 1.8045,
+            "tps_1k": 16.8,
+            "tps_4k": 11.88
+          },
+          "code": {
+            "e_tok_per_step": 2.4242,
+            "tps_1k": 22.57,
+            "tps_4k": 15.96
+          },
+          "reasoning": {
+            "e_tok_per_step": 2.0,
+            "tps_1k": 18.62,
+            "tps_4k": 13.17
+          }
+        },
+        "per_prompt": [
+          {
+            "name": "en_chat_p3",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 99,
+            "e_tok_per_step": 1.6162,
+            "tps_1k": 15.05,
+            "tps_4k": 10.64
+          },
+          {
+            "name": "en_tcp",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 83,
+            "e_tok_per_step": 1.9277,
+            "tps_1k": 17.95,
+            "tps_4k": 12.69
+          },
+          {
+            "name": "en_linux",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 82,
+            "e_tok_per_step": 1.9512,
+            "tps_1k": 18.17,
+            "tps_4k": 12.85
+          },
+          {
+            "name": "en_crypto",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 78,
+            "e_tok_per_step": 2.0513,
+            "tps_1k": 19.1,
+            "tps_4k": 13.5
+          },
+          {
+            "name": "zh_sky",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 109,
+            "e_tok_per_step": 1.4679,
+            "tps_1k": 13.67,
+            "tps_4k": 9.66
+          },
+          {
+            "name": "zh_db",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 74,
+            "e_tok_per_step": 2.1622,
+            "tps_1k": 20.13,
+            "tps_4k": 14.23
+          },
+          {
+            "name": "zh_os",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 83,
+            "e_tok_per_step": 1.9277,
+            "tps_1k": 17.95,
+            "tps_4k": 12.69
+          },
+          {
+            "name": "code_lru",
+            "category": "code",
+            "gen_tokens": 160,
+            "steps": 64,
+            "e_tok_per_step": 2.5,
+            "tps_1k": 23.28,
+            "tps_4k": 16.46
+          },
+          {
+            "name": "code_sort_zh",
+            "category": "code",
+            "gen_tokens": 160,
+            "steps": 68,
+            "e_tok_per_step": 2.3529,
+            "tps_1k": 21.91,
+            "tps_4k": 15.49
+          },
+          {
+            "name": "math_train_en",
+            "category": "reasoning",
+            "gen_tokens": 160,
+            "steps": 79,
+            "e_tok_per_step": 2.0253,
+            "tps_1k": 18.86,
+            "tps_4k": 13.33
+          },
+          {
+            "name": "math_pool_zh",
+            "category": "reasoning",
+            "gen_tokens": 160,
+            "steps": 81,
+            "e_tok_per_step": 1.9753,
+            "tps_1k": 18.39,
+            "tps_4k": 13.0
+          }
+        ]
+      },
+      "tree_5step_7node": {
+        "strategy": "tree_5step_7node",
+        "n_draft_steps": 5,
+        "draft_ms": 26.5,
+        "cycle_ms_1k": 112.7,
+        "cycle_ms_4k": 157.2,
+        "micro_e_tok_per_step": 1.9512,
+        "macro_e_tok_per_step": 1.9899,
+        "tps_1k": 17.31,
+        "tps_4k": 12.41,
+        "accept_hist_0_to_7": [
+          389,
+          309,
+          118,
+          49,
+          19,
+          18,
+          0,
+          0
+        ],
+        "by_category": {
+          "en_chat": {
+            "e_tok_per_step": 1.8768,
+            "tps_1k": 16.65,
+            "tps_4k": 11.94
+          },
+          "zh_chat": {
+            "e_tok_per_step": 1.7978,
+            "tps_1k": 15.95,
+            "tps_4k": 11.44
+          },
+          "code": {
+            "e_tok_per_step": 2.3529,
+            "tps_1k": 20.88,
+            "tps_4k": 14.97
+          },
+          "reasoning": {
+            "e_tok_per_step": 2.0253,
+            "tps_1k": 17.97,
+            "tps_4k": 12.88
+          }
+        },
+        "per_prompt": [
+          {
+            "name": "en_chat_p3",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 99,
+            "e_tok_per_step": 1.6162,
+            "tps_1k": 14.34,
+            "tps_4k": 10.28
+          },
+          {
+            "name": "en_tcp",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 83,
+            "e_tok_per_step": 1.9277,
+            "tps_1k": 17.1,
+            "tps_4k": 12.26
+          },
+          {
+            "name": "en_linux",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 81,
+            "e_tok_per_step": 1.9753,
+            "tps_1k": 17.53,
+            "tps_4k": 12.57
+          },
+          {
+            "name": "en_crypto",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 78,
+            "e_tok_per_step": 2.0513,
+            "tps_1k": 18.2,
+            "tps_4k": 13.05
+          },
+          {
+            "name": "zh_sky",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 110,
+            "e_tok_per_step": 1.4545,
+            "tps_1k": 12.91,
+            "tps_4k": 9.25
+          },
+          {
+            "name": "zh_db",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 74,
+            "e_tok_per_step": 2.1622,
+            "tps_1k": 19.19,
+            "tps_4k": 13.75
+          },
+          {
+            "name": "zh_os",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 83,
+            "e_tok_per_step": 1.9277,
+            "tps_1k": 17.1,
+            "tps_4k": 12.26
+          },
+          {
+            "name": "code_lru",
+            "category": "code",
+            "gen_tokens": 160,
+            "steps": 64,
+            "e_tok_per_step": 2.5,
+            "tps_1k": 22.18,
+            "tps_4k": 15.9
+          },
+          {
+            "name": "code_sort_zh",
+            "category": "code",
+            "gen_tokens": 160,
+            "steps": 72,
+            "e_tok_per_step": 2.2222,
+            "tps_1k": 19.72,
+            "tps_4k": 14.14
+          },
+          {
+            "name": "math_train_en",
+            "category": "reasoning",
+            "gen_tokens": 160,
+            "steps": 80,
+            "e_tok_per_step": 2.0,
+            "tps_1k": 17.75,
+            "tps_4k": 12.72
+          },
+          {
+            "name": "math_pool_zh",
+            "category": "reasoning",
+            "gen_tokens": 160,
+            "steps": 78,
+            "e_tok_per_step": 2.0513,
+            "tps_1k": 18.2,
+            "tps_4k": 13.05
+          }
+        ]
+      }
+    },
+    "w4_eagle_s8kv__w4_30k": {
+      "chain_k4": {
+        "strategy": "chain_k4",
+        "n_draft_steps": 4,
+        "draft_ms": 21.2,
+        "cycle_ms_1k": 107.4,
+        "cycle_ms_4k": 151.9,
+        "micro_e_tok_per_step": 1.5913,
+        "macro_e_tok_per_step": 1.6307,
+        "tps_1k": 14.82,
+        "tps_4k": 10.48,
+        "accept_hist_0_to_7": [
+          709,
+          245,
+          81,
+          37,
+          34,
+          0,
+          0,
+          0
+        ],
+        "by_category": {
+          "en_chat": {
+            "e_tok_per_step": 1.5094,
+            "tps_1k": 14.05,
+            "tps_4k": 9.94
+          },
+          "zh_chat": {
+            "e_tok_per_step": 1.4328,
+            "tps_1k": 13.34,
+            "tps_4k": 9.43
+          },
+          "code": {
+            "e_tok_per_step": 2.0645,
+            "tps_1k": 19.22,
+            "tps_4k": 13.59
+          },
+          "reasoning": {
+            "e_tok_per_step": 1.6667,
+            "tps_1k": 15.52,
+            "tps_4k": 10.97
+          }
+        },
+        "per_prompt": [
+          {
+            "name": "en_chat_p3",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 121,
+            "e_tok_per_step": 1.3223,
+            "tps_1k": 12.31,
+            "tps_4k": 8.71
+          },
+          {
+            "name": "en_tcp",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 104,
+            "e_tok_per_step": 1.5385,
+            "tps_1k": 14.32,
+            "tps_4k": 10.13
+          },
+          {
+            "name": "en_linux",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 103,
+            "e_tok_per_step": 1.5534,
+            "tps_1k": 14.46,
+            "tps_4k": 10.23
+          },
+          {
+            "name": "en_crypto",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 96,
+            "e_tok_per_step": 1.6667,
+            "tps_1k": 15.52,
+            "tps_4k": 10.97
+          },
+          {
+            "name": "zh_sky",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 133,
+            "e_tok_per_step": 1.203,
+            "tps_1k": 11.2,
+            "tps_4k": 7.92
+          },
+          {
+            "name": "zh_db",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 100,
+            "e_tok_per_step": 1.6,
+            "tps_1k": 14.9,
+            "tps_4k": 10.53
+          },
+          {
+            "name": "zh_os",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 102,
+            "e_tok_per_step": 1.5686,
+            "tps_1k": 14.61,
+            "tps_4k": 10.33
+          },
+          {
+            "name": "code_lru",
+            "category": "code",
+            "gen_tokens": 160,
+            "steps": 72,
+            "e_tok_per_step": 2.2222,
+            "tps_1k": 20.69,
+            "tps_4k": 14.63
+          },
+          {
+            "name": "code_sort_zh",
+            "category": "code",
+            "gen_tokens": 160,
+            "steps": 83,
+            "e_tok_per_step": 1.9277,
+            "tps_1k": 17.95,
+            "tps_4k": 12.69
+          },
+          {
+            "name": "math_train_en",
+            "category": "reasoning",
+            "gen_tokens": 160,
+            "steps": 98,
+            "e_tok_per_step": 1.6327,
+            "tps_1k": 15.2,
+            "tps_4k": 10.75
+          },
+          {
+            "name": "math_pool_zh",
+            "category": "reasoning",
+            "gen_tokens": 160,
+            "steps": 94,
+            "e_tok_per_step": 1.7021,
+            "tps_1k": 15.85,
+            "tps_4k": 11.21
+          }
+        ]
+      },
+      "chain_k5": {
+        "strategy": "chain_k5",
+        "n_draft_steps": 5,
+        "draft_ms": 26.5,
+        "cycle_ms_1k": 112.7,
+        "cycle_ms_4k": 157.2,
+        "micro_e_tok_per_step": 1.6029,
+        "macro_e_tok_per_step": 1.6505,
+        "tps_1k": 14.22,
+        "tps_4k": 10.2,
+        "accept_hist_0_to_7": [
+          707,
+          240,
+          83,
+          34,
+          16,
+          18,
+          0,
+          0
+        ],
+        "by_category": {
+          "en_chat": {
+            "e_tok_per_step": 1.5094,
+            "tps_1k": 13.39,
+            "tps_4k": 9.6
+          },
+          "zh_chat": {
+            "e_tok_per_step": 1.4371,
+            "tps_1k": 12.75,
+            "tps_4k": 9.14
+          },
+          "code": {
+            "e_tok_per_step": 2.1333,
+            "tps_1k": 18.93,
+            "tps_4k": 13.57
+          },
+          "reasoning": {
+            "e_tok_per_step": 1.6842,
+            "tps_1k": 14.94,
+            "tps_4k": 10.71
+          }
+        },
+        "per_prompt": [
+          {
+            "name": "en_chat_p3",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 121,
+            "e_tok_per_step": 1.3223,
+            "tps_1k": 11.73,
+            "tps_4k": 8.41
+          },
+          {
+            "name": "en_tcp",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 104,
+            "e_tok_per_step": 1.5385,
+            "tps_1k": 13.65,
+            "tps_4k": 9.79
+          },
+          {
+            "name": "en_linux",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 103,
+            "e_tok_per_step": 1.5534,
+            "tps_1k": 13.78,
+            "tps_4k": 9.88
+          },
+          {
+            "name": "en_crypto",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 96,
+            "e_tok_per_step": 1.6667,
+            "tps_1k": 14.79,
+            "tps_4k": 10.6
+          },
+          {
+            "name": "zh_sky",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 133,
+            "e_tok_per_step": 1.203,
+            "tps_1k": 10.67,
+            "tps_4k": 7.65
+          },
+          {
+            "name": "zh_db",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 100,
+            "e_tok_per_step": 1.6,
+            "tps_1k": 14.2,
+            "tps_4k": 10.18
+          },
+          {
+            "name": "zh_os",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 101,
+            "e_tok_per_step": 1.5842,
+            "tps_1k": 14.06,
+            "tps_4k": 10.08
+          },
+          {
+            "name": "code_lru",
+            "category": "code",
+            "gen_tokens": 160,
+            "steps": 67,
+            "e_tok_per_step": 2.3881,
+            "tps_1k": 21.19,
+            "tps_4k": 15.19
+          },
+          {
+            "name": "code_sort_zh",
+            "category": "code",
+            "gen_tokens": 160,
+            "steps": 83,
+            "e_tok_per_step": 1.9277,
+            "tps_1k": 17.1,
+            "tps_4k": 12.26
+          },
+          {
+            "name": "math_train_en",
+            "category": "reasoning",
+            "gen_tokens": 160,
+            "steps": 98,
+            "e_tok_per_step": 1.6327,
+            "tps_1k": 14.49,
+            "tps_4k": 10.39
+          },
+          {
+            "name": "math_pool_zh",
+            "category": "reasoning",
+            "gen_tokens": 160,
+            "steps": 92,
+            "e_tok_per_step": 1.7391,
+            "tps_1k": 15.43,
+            "tps_4k": 11.06
+          }
+        ]
+      },
+      "tree_3step_7node": {
+        "strategy": "tree_3step_7node",
+        "n_draft_steps": 3,
+        "draft_ms": 15.9,
+        "cycle_ms_1k": 102.1,
+        "cycle_ms_4k": 146.6,
+        "micro_e_tok_per_step": 1.913,
+        "macro_e_tok_per_step": 1.9454,
+        "tps_1k": 18.74,
+        "tps_4k": 13.05,
+        "accept_hist_0_to_7": [
+          385,
+          322,
+          121,
+          92,
+          0,
+          0,
+          0,
+          0
+        ],
+        "by_category": {
+          "en_chat": {
+            "e_tok_per_step": 1.8286,
+            "tps_1k": 17.91,
+            "tps_4k": 12.47
+          },
+          "zh_chat": {
+            "e_tok_per_step": 1.7582,
+            "tps_1k": 17.22,
+            "tps_4k": 11.99
+          },
+          "code": {
+            "e_tok_per_step": 2.2535,
+            "tps_1k": 22.07,
+            "tps_4k": 15.37
+          },
+          "reasoning": {
+            "e_tok_per_step": 2.0645,
+            "tps_1k": 20.22,
+            "tps_4k": 14.08
+          }
+        },
+        "per_prompt": [
+          {
+            "name": "en_chat_p3",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 100,
+            "e_tok_per_step": 1.6,
+            "tps_1k": 15.67,
+            "tps_4k": 10.91
+          },
+          {
+            "name": "en_tcp",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 85,
+            "e_tok_per_step": 1.8824,
+            "tps_1k": 18.44,
+            "tps_4k": 12.84
+          },
+          {
+            "name": "en_linux",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 84,
+            "e_tok_per_step": 1.9048,
+            "tps_1k": 18.66,
+            "tps_4k": 12.99
+          },
+          {
+            "name": "en_crypto",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 81,
+            "e_tok_per_step": 1.9753,
+            "tps_1k": 19.35,
+            "tps_4k": 13.47
+          },
+          {
+            "name": "zh_sky",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 110,
+            "e_tok_per_step": 1.4545,
+            "tps_1k": 14.25,
+            "tps_4k": 9.92
+          },
+          {
+            "name": "zh_db",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 77,
+            "e_tok_per_step": 2.0779,
+            "tps_1k": 20.35,
+            "tps_4k": 14.17
+          },
+          {
+            "name": "zh_os",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 86,
+            "e_tok_per_step": 1.8605,
+            "tps_1k": 18.22,
+            "tps_4k": 12.69
+          },
+          {
+            "name": "code_lru",
+            "category": "code",
+            "gen_tokens": 160,
+            "steps": 68,
+            "e_tok_per_step": 2.3529,
+            "tps_1k": 23.05,
+            "tps_4k": 16.05
+          },
+          {
+            "name": "code_sort_zh",
+            "category": "code",
+            "gen_tokens": 160,
+            "steps": 74,
+            "e_tok_per_step": 2.1622,
+            "tps_1k": 21.18,
+            "tps_4k": 14.75
+          },
+          {
+            "name": "math_train_en",
+            "category": "reasoning",
+            "gen_tokens": 160,
+            "steps": 78,
+            "e_tok_per_step": 2.0513,
+            "tps_1k": 20.09,
+            "tps_4k": 13.99
+          },
+          {
+            "name": "math_pool_zh",
+            "category": "reasoning",
+            "gen_tokens": 160,
+            "steps": 77,
+            "e_tok_per_step": 2.0779,
+            "tps_1k": 20.35,
+            "tps_4k": 14.17
+          }
+        ]
+      },
+      "tree_4step_7node": {
+        "strategy": "tree_4step_7node",
+        "n_draft_steps": 4,
+        "draft_ms": 21.2,
+        "cycle_ms_1k": 107.4,
+        "cycle_ms_4k": 151.9,
+        "micro_e_tok_per_step": 1.9383,
+        "macro_e_tok_per_step": 1.9782,
+        "tps_1k": 18.05,
+        "tps_4k": 12.76,
+        "accept_hist_0_to_7": [
+          386,
+          314,
+          122,
+          50,
+          36,
+          0,
+          0,
+          0
+        ],
+        "by_category": {
+          "en_chat": {
+            "e_tok_per_step": 1.8444,
+            "tps_1k": 17.17,
+            "tps_4k": 12.14
+          },
+          "zh_chat": {
+            "e_tok_per_step": 1.7647,
+            "tps_1k": 16.43,
+            "tps_4k": 11.62
+          },
+          "code": {
+            "e_tok_per_step": 2.3529,
+            "tps_1k": 21.91,
+            "tps_4k": 15.49
+          },
+          "reasoning": {
+            "e_tok_per_step": 2.0915,
+            "tps_1k": 19.47,
+            "tps_4k": 13.77
+          }
+        },
+        "per_prompt": [
+          {
+            "name": "en_chat_p3",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 100,
+            "e_tok_per_step": 1.6,
+            "tps_1k": 14.9,
+            "tps_4k": 10.53
+          },
+          {
+            "name": "en_tcp",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 85,
+            "e_tok_per_step": 1.8824,
+            "tps_1k": 17.53,
+            "tps_4k": 12.39
+          },
+          {
+            "name": "en_linux",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 83,
+            "e_tok_per_step": 1.9277,
+            "tps_1k": 17.95,
+            "tps_4k": 12.69
+          },
+          {
+            "name": "en_crypto",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 79,
+            "e_tok_per_step": 2.0253,
+            "tps_1k": 18.86,
+            "tps_4k": 13.33
+          },
+          {
+            "name": "zh_sky",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 110,
+            "e_tok_per_step": 1.4545,
+            "tps_1k": 13.54,
+            "tps_4k": 9.58
+          },
+          {
+            "name": "zh_db",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 78,
+            "e_tok_per_step": 2.0513,
+            "tps_1k": 19.1,
+            "tps_4k": 13.5
+          },
+          {
+            "name": "zh_os",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 84,
+            "e_tok_per_step": 1.9048,
+            "tps_1k": 17.74,
+            "tps_4k": 12.54
+          },
+          {
+            "name": "code_lru",
+            "category": "code",
+            "gen_tokens": 160,
+            "steps": 63,
+            "e_tok_per_step": 2.5397,
+            "tps_1k": 23.65,
+            "tps_4k": 16.72
+          },
+          {
+            "name": "code_sort_zh",
+            "category": "code",
+            "gen_tokens": 160,
+            "steps": 73,
+            "e_tok_per_step": 2.1918,
+            "tps_1k": 20.41,
+            "tps_4k": 14.43
+          },
+          {
+            "name": "math_train_en",
+            "category": "reasoning",
+            "gen_tokens": 160,
+            "steps": 77,
+            "e_tok_per_step": 2.0779,
+            "tps_1k": 19.35,
+            "tps_4k": 13.68
+          },
+          {
+            "name": "math_pool_zh",
+            "category": "reasoning",
+            "gen_tokens": 160,
+            "steps": 76,
+            "e_tok_per_step": 2.1053,
+            "tps_1k": 19.6,
+            "tps_4k": 13.86
+          }
+        ]
+      },
+      "tree_4step_B3_7node": {
+        "strategy": "tree_4step_B3_7node",
+        "n_draft_steps": 4,
+        "draft_ms": 21.2,
+        "cycle_ms_1k": 107.4,
+        "cycle_ms_4k": 151.9,
+        "micro_e_tok_per_step": 1.9362,
+        "macro_e_tok_per_step": 1.9762,
+        "tps_1k": 18.03,
+        "tps_4k": 12.75,
+        "accept_hist_0_to_7": [
+          393,
+          304,
+          126,
+          49,
+          37,
+          0,
+          0,
+          0
+        ],
+        "by_category": {
+          "en_chat": {
+            "e_tok_per_step": 1.8391,
+            "tps_1k": 17.12,
+            "tps_4k": 12.11
+          },
+          "zh_chat": {
+            "e_tok_per_step": 1.7712,
+            "tps_1k": 16.49,
+            "tps_4k": 11.66
+          },
+          "code": {
+            "e_tok_per_step": 2.3529,
+            "tps_1k": 21.91,
+            "tps_4k": 15.49
+          },
+          "reasoning": {
+            "e_tok_per_step": 2.0779,
+            "tps_1k": 19.35,
+            "tps_4k": 13.68
+          }
+        },
+        "per_prompt": [
+          {
+            "name": "en_chat_p3",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 100,
+            "e_tok_per_step": 1.6,
+            "tps_1k": 14.9,
+            "tps_4k": 10.53
+          },
+          {
+            "name": "en_tcp",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 85,
+            "e_tok_per_step": 1.8824,
+            "tps_1k": 17.53,
+            "tps_4k": 12.39
+          },
+          {
+            "name": "en_linux",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 84,
+            "e_tok_per_step": 1.9048,
+            "tps_1k": 17.74,
+            "tps_4k": 12.54
+          },
+          {
+            "name": "en_crypto",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 79,
+            "e_tok_per_step": 2.0253,
+            "tps_1k": 18.86,
+            "tps_4k": 13.33
+          },
+          {
+            "name": "zh_sky",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 110,
+            "e_tok_per_step": 1.4545,
+            "tps_1k": 13.54,
+            "tps_4k": 9.58
+          },
+          {
+            "name": "zh_db",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 77,
+            "e_tok_per_step": 2.0779,
+            "tps_1k": 19.35,
+            "tps_4k": 13.68
+          },
+          {
+            "name": "zh_os",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 84,
+            "e_tok_per_step": 1.9048,
+            "tps_1k": 17.74,
+            "tps_4k": 12.54
+          },
+          {
+            "name": "code_lru",
+            "category": "code",
+            "gen_tokens": 160,
+            "steps": 63,
+            "e_tok_per_step": 2.5397,
+            "tps_1k": 23.65,
+            "tps_4k": 16.72
+          },
+          {
+            "name": "code_sort_zh",
+            "category": "code",
+            "gen_tokens": 160,
+            "steps": 73,
+            "e_tok_per_step": 2.1918,
+            "tps_1k": 20.41,
+            "tps_4k": 14.43
+          },
+          {
+            "name": "math_train_en",
+            "category": "reasoning",
+            "gen_tokens": 160,
+            "steps": 76,
+            "e_tok_per_step": 2.1053,
+            "tps_1k": 19.6,
+            "tps_4k": 13.86
+          },
+          {
+            "name": "math_pool_zh",
+            "category": "reasoning",
+            "gen_tokens": 160,
+            "steps": 78,
+            "e_tok_per_step": 2.0513,
+            "tps_1k": 19.1,
+            "tps_4k": 13.5
+          }
+        ]
+      },
+      "tree_5step_7node": {
+        "strategy": "tree_5step_7node",
+        "n_draft_steps": 5,
+        "draft_ms": 26.5,
+        "cycle_ms_1k": 112.7,
+        "cycle_ms_4k": 157.2,
+        "micro_e_tok_per_step": 1.9341,
+        "macro_e_tok_per_step": 1.9738,
+        "tps_1k": 17.16,
+        "tps_4k": 12.3,
+        "accept_hist_0_to_7": [
+          396,
+          309,
+          124,
+          47,
+          18,
+          16,
+          0,
+          0
+        ],
+        "by_category": {
+          "en_chat": {
+            "e_tok_per_step": 1.8338,
+            "tps_1k": 16.27,
+            "tps_4k": 11.67
+          },
+          "zh_chat": {
+            "e_tok_per_step": 1.7647,
+            "tps_1k": 15.66,
+            "tps_4k": 11.23
+          },
+          "code": {
+            "e_tok_per_step": 2.3358,
+            "tps_1k": 20.73,
+            "tps_4k": 14.86
+          },
+          "reasoning": {
+            "e_tok_per_step": 2.1053,
+            "tps_1k": 18.68,
+            "tps_4k": 13.39
+          }
+        },
+        "per_prompt": [
+          {
+            "name": "en_chat_p3",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 100,
+            "e_tok_per_step": 1.6,
+            "tps_1k": 14.2,
+            "tps_4k": 10.18
+          },
+          {
+            "name": "en_tcp",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 86,
+            "e_tok_per_step": 1.8605,
+            "tps_1k": 16.51,
+            "tps_4k": 11.84
+          },
+          {
+            "name": "en_linux",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 83,
+            "e_tok_per_step": 1.9277,
+            "tps_1k": 17.1,
+            "tps_4k": 12.26
+          },
+          {
+            "name": "en_crypto",
+            "category": "en_chat",
+            "gen_tokens": 160,
+            "steps": 80,
+            "e_tok_per_step": 2.0,
+            "tps_1k": 17.75,
+            "tps_4k": 12.72
+          },
+          {
+            "name": "zh_sky",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 110,
+            "e_tok_per_step": 1.4545,
+            "tps_1k": 12.91,
+            "tps_4k": 9.25
+          },
+          {
+            "name": "zh_db",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 78,
+            "e_tok_per_step": 2.0513,
+            "tps_1k": 18.2,
+            "tps_4k": 13.05
+          },
+          {
+            "name": "zh_os",
+            "category": "zh_chat",
+            "gen_tokens": 160,
+            "steps": 84,
+            "e_tok_per_step": 1.9048,
+            "tps_1k": 16.9,
+            "tps_4k": 12.12
+          },
+          {
+            "name": "code_lru",
+            "category": "code",
+            "gen_tokens": 160,
+            "steps": 63,
+            "e_tok_per_step": 2.5397,
+            "tps_1k": 22.53,
+            "tps_4k": 16.16
+          },
+          {
+            "name": "code_sort_zh",
+            "category": "code",
+            "gen_tokens": 160,
+            "steps": 74,
+            "e_tok_per_step": 2.1622,
+            "tps_1k": 19.19,
+            "tps_4k": 13.75
+          },
+          {
+            "name": "math_train_en",
+            "category": "reasoning",
+            "gen_tokens": 160,
+            "steps": 77,
+            "e_tok_per_step": 2.0779,
+            "tps_1k": 18.44,
+            "tps_4k": 13.22
+          },
+          {
+            "name": "math_pool_zh",
+            "category": "reasoning",
+            "gen_tokens": 160,
+            "steps": 75,
+            "e_tok_per_step": 2.1333,
+            "tps_1k": 18.93,
+            "tps_4k": 13.57
+          }
+        ]
+      }
+    }
+  },
+  "eval_wall_sec": 173.37
+}

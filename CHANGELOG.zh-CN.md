@@ -4,6 +4,31 @@
 
 ## Unreleased
 
+### 零 ATC Native-S8 PagedAttention、B32 预填充与 1-Layer EAGLE-NPU
+
+- 新增 `app/src/paged/` 板端分页与投机解码运行时（`board_acl_paged.py`、
+  `paged_kv_manager.py`、`speculative_decoder.py`、`minicpm5_s8_engine.py`、
+  `minicpm5_paged_chat.py`、`fast_spec_loader.py`）以及 `./app/paged_chat.sh`
+  启动脚本。所有模式共享同一 `1,023` token/页、`32K` 物理容量的 Native-S8 KV
+  页池（仅 `383.8 MiB` MMZ），支持分层 SHA-256 自动前缀缓存、页内多轮零重算续接
+  与保留 Attention Sink 的滑动窗口淘汰。
+- 新增独立无 libc 的 Cortex-A55 C 加速器（`app/native/fast_spec.c`、
+  `make -C app/native fast-spec`、预编译 `app/bin/libfast_spec.so` 及
+  `app/bin/SHA256SUMS` 记录），将 `head_flat_b8` 后处理降至 `~1.6 ms`（整步
+  `16.2 ms`），3 步 W4 EAGLE + 30K 草稿耗时降至 `17.8–19.8 ms`（较初版 Python
+  提速 `2.7×`），并在缺失 `.so` 时自动回退纯 Python。
+- 开源自包含的零 ATC DPICO ISA 二进制编译器（`experimental/zero_atc_compiler/`）
+  与零泄漏 `30,720` 草稿词表及并行 `K=4` TTT 训练/评估流水线
+  （`experimental/eagle_train/`）。
+- Euler Pi 2.0（`SS928V100_SDK_V2.0.2.2`，释放后 `MMZ delta = +0.00 MB`，证据见
+  `release/paged-eagle/`）实板实测：B32 预填充 1K `266.5 tok/s` / 4K
+  `119.2 tok/s`；Prompt-Lookup 1K RAG/代码编辑 `75.7 tok/s`、4K RAG
+  `37.5 tok/s`；1-Layer EAGLE-NPU 代码均速 `22.56 tok/s`、推理均速
+  `20.05 tok/s`、11 题严格留出均速 `17.63 tok/s`、4K 大海捞针 `15.10 tok/s`
+  （EMA，`QUARTZ-8419` 精确命中）、多轮 T2 `17.62 tok/s`（TTFT `372.6 ms`）。
+- 新增：[docs/PAGED_ATTENTION_AND_EAGLE_NPU.zh-CN.md](docs/PAGED_ATTENTION_AND_EAGLE_NPU.zh-CN.md)
+  与 [release/paged-eagle/README.zh-CN.md](release/paged-eagle/README.zh-CN.md)。
+
 ### 多模态：与语言模型并行的视觉 skill
 
 - `describe_image` 把图片交给 MiniCPM-4v-0.5B，约一毫秒内返回作业号，因此

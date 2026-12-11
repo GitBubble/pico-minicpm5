@@ -118,13 +118,43 @@ That per-token cost is one whole prefill and does not come down on this SDK;
 the queue is what keeps it off the conversation. The 4v model files are
 owner-supplied and are not redistributed here.
 
-Long prompts are the weak point: tokens are still fed in one at a time, so a
-512-token prompt costs about `41 s` on ctx1024. The fail-closed native-prefill
-planner already implements the `S128 -> S32 -> S16 -> strict S1 tail` policy
-that would amortise this and exposes its decision per request, but only S1 is
-enabled — no wide block has passed a numeric gate. See
+Long prompts are the weak point of the default three-handle ATC bundle: tokens
+are still fed in one at a time, so a 512-token prompt costs about `41 s` on
+ctx1024. The fail-closed native-prefill planner already implements the
+`S128 -> S32 -> S16 -> strict S1 tail` policy that would amortise this and
+exposes its decision per request, but only S1 is enabled in the ATC bundle — no
+ATC wide block has passed a numeric gate. See
 [the native prefill contract](docs/NATIVE_PREFILL_SCHEDULER.md) and
 [the performance board](release/perf/README.md).
+
+### Zero-ATC Native-S8 PagedAttention, B32 Prefill & 1-Layer EAGLE-NPU (Euler Pi 2.0)
+
+An experimental Zero-ATC extension (`app/src/paged/`, `app/native/fast_spec.c`,
+`experimental/zero_atc_compiler/`, `experimental/eagle_train/`) compiles the
+qualified donor OMs at the DPICO instruction-stream and parameter-table level
+into a shared **Native-S8 PagedAttention** runtime (`1,023` tokens/page, `32K`
+physical pool in `383.8 MiB` MMZ, SHA-256 automatic prefix caching, B32 native
+prefill, lossless Prompt-Lookup, and a 33.04M 1-Layer EAGLE-NPU drafter with a
+30,720-token W4-PLUT draft head). Measured end to end on **Euler Pi 2.0**
+(`SS928V100_SDK_V2.0.2.2`, exact W8 verification, `MMZ delta = +0.00 MB` after
+teardown):
+
+| Workload (`[REAL-board]`) | `v0.2.1` S1 | Paged-S8 `off` | **Paged-S8 + Speculative (PLD / EAGLE-NPU)** |
+|---|---:|---:|---:|
+| B32 Prefill (1K / 4K) | `12.6 / 9.4 tok/s` | **`266.5 / 119.2 tok/s`** | **`266.5 / 119.2 tok/s`** (`12.7×–21.2×` vs S1) |
+| 1K RAG / Code-Edit (`pld`, `110/110` exact) | `9.96 tok/s` | `14.31 tok/s` | **`75.7 tok/s`** (`5.29×` vs `off`, `0 MB` extra MMZ) |
+| 4K Long-Doc RAG (`pld`, `110/110` exact) | `7.81 tok/s` | `11.77 tok/s` | **`37.5 tok/s`** (prefix-cached TTFT `8.99 s`) |
+| Code mean (`code_lru`, `code_sort_zh`, EAGLE-NPU) | `9.96 tok/s` | `14.27 tok/s` | **`22.56 tok/s`** (`code_lru 23.41`, `24.81` @ 112-tok) |
+| Reasoning mean (`math_pool_zh`, `math_train_en`) | `9.96 tok/s` | `14.28 tok/s` | **`20.05 tok/s`** (`math_pool_zh 20.67`) |
+| 11-Prompt strictly held-out mean (EAGLE-NPU) | `9.96 tok/s` | `14.27 tok/s` | **`17.63 tok/s`** (EN `15.77`, ZH `15.22`) |
+| 4K Needle QA (`5,254` tok, `QUARTZ-8419` exact) | `7.81 tok/s` | `11.01 tok/s` | **`12.99` / `15.10 tok/s` (EMA)** |
+| Multi-Turn T2 (Prefix-Cache Hit, EAGLE-NPU) | — | — | **`17.62 tok/s`**, TTFT **`372.6 ms`** |
+
+Design, binary compilation rules, full evidence tables and deployment via
+`./app/paged_chat.sh`:
+[PagedAttention & 1-Layer EAGLE-NPU](docs/PAGED_ATTENTION_AND_EAGLE_NPU.md) ·
+[Evidence & manifest](release/paged-eagle/README.md) ·
+Pre-release [`paged-eagle-20261211-r1`](https://github.com/GitBubble/pico-minicpm5/releases/tag/paged-eagle-20261211-r1).
 
 These are Hi3403 measurements on the recorded configuration, not a claim about
 every Hi3403 product. The upstream checkpoint advertises a much longer context;

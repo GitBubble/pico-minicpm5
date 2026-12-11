@@ -4,6 +4,37 @@
 
 ## Unreleased
 
+### Zero-ATC Native-S8 PagedAttention, B32 Prefill & 1-Layer EAGLE-NPU
+
+- Added the Native-S8 PagedAttention and speculative decoding board runtime
+  under `app/src/paged/` (`board_acl_paged.py`, `paged_kv_manager.py`,
+  `speculative_decoder.py`, `minicpm5_s8_engine.py`, `minicpm5_paged_chat.py`,
+  `fast_spec_loader.py`) plus the `./app/paged_chat.sh` launcher. Shares one
+  `1,023`-token/page `32K` physical S8 KV pool (`383.8 MiB` MMZ) with chained
+  SHA-256 automatic prefix caching, intra-page multi-turn continuation, and
+  attention-sink sliding-window eviction.
+- Added the freestanding zero-libc Cortex-A55 C accelerator
+  (`app/native/fast_spec.c`, `make -C app/native fast-spec`, prebuilt
+  `app/bin/libfast_spec.so` recorded in `app/bin/SHA256SUMS`), reducing
+  `head_flat_b8` post-processing to `~1.6 ms` (`16.2 ms` total) and 3-step W4
+  EAGLE + 30K draft latency to `17.8–19.8 ms` (`2.7×` over pure Python), with a
+  100% Python fallback.
+- Open-sourced the self-contained Zero-ATC DPICO ISA binary compilers under
+  `experimental/zero_atc_compiler/` (`om_format.py`, `om_container.py`,
+  `pico_isa.py`, `pico_a16w4_plut_packer.py`, `paged_s8_n24.py`,
+  `head_flat_b8.py`, `head_draft_30k_w4.py`, `eagle_layer_n1_s8.py`) and the
+  zero-leakage 30,720-vocab + parallel `K=4` TTT training/oracle pipeline under
+  `experimental/eagle_train/`.
+- Measured on Euler Pi 2.0 (`SS928V100_SDK_V2.0.2.2`, `MMZ delta = +0.00 MB`,
+  records in `release/paged-eagle/`): B32 prefill `266.5 tok/s @ 1K` /
+  `119.2 tok/s @ 4K`; Prompt-Lookup `75.7 tok/s` (1K RAG/code-edit) and
+  `37.5 tok/s` (4K RAG); 1-Layer EAGLE-NPU `22.56 tok/s` Code mean,
+  `20.05 tok/s` Reasoning mean, `17.63 tok/s` across 11 strictly held-out
+  prompts, `15.10 tok/s` (EMA) on 4K needle QA (`QUARTZ-8419` exact), and
+  `17.62 tok/s` on multi-turn T2 (`TTFT 372.6 ms`).
+- New: [docs/PAGED_ATTENTION_AND_EAGLE_NPU.md](docs/PAGED_ATTENTION_AND_EAGLE_NPU.md)
+  and [release/paged-eagle/README.md](release/paged-eagle/README.md).
+
 ### Multimodal: a vision skill running beside the language model
 
 - `describe_image` hands a picture to MiniCPM-4v-0.5B and returns a job id in

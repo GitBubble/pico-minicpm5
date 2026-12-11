@@ -294,13 +294,14 @@ def test_shipped_fast_spec_binary_and_launcher_and_c_syntax() -> None:
     # POSIX shell syntax check on board launcher
     subprocess.run(["sh", "-n", str(PROJECT / "app" / "paged_chat.sh")], check=True)
 
-    # C11 freestanding syntax check when a host C compiler is present
-    cc = shutil.which("cc")
-    if cc:
+    # C11 freestanding AArch64 syntax check when clang is present (fast_spec.c uses ARM __fp16)
+    clang = shutil.which("clang")
+    if clang:
         subprocess.run(
             [
-                cc, "-std=c11", "-O2", "-ffreestanding", "-fno-builtin",
-                "-Wall", "-Wextra", "-Werror", "-fsyntax-only",
+                clang, "--target=aarch64-linux-gnu", "-std=c11", "-O2",
+                "-ffreestanding", "-fno-builtin", "-Wall", "-Wextra", "-Werror",
+                "-fsyntax-only",
                 str(PROJECT / "app" / "native" / "fast_spec.c"),
             ],
             check=True,

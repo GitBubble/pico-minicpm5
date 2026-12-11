@@ -49,8 +49,8 @@ $(FAST_SPEC_BIN): $(FAST_SPEC_SRC)
 		--ld-path=$(LLD) -Wall -Wextra -Werror -o $@ $<
 
 fast-spec-syntax-check: $(FAST_SPEC_SRC)
-	$(HOST_CC) -std=c11 -O2 -ffreestanding -fno-builtin -Wall -Wextra -Werror \
-		-fsyntax-only $<
+	$(CLANG) --target=aarch64-linux-gnu -std=c11 -O2 -ffreestanding -fno-builtin \
+		-Wall -Wextra -Werror -fsyntax-only $<
 
 contract-check: $(EXECUTOR_SRC)
 	$(HOST_CC) -std=c11 -O2 -Wall -Wextra -Werror \

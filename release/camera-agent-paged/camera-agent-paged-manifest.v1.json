@@ -1,0 +1,142 @@
+{
+  "schema": "pico.minicpm5.camera-agent-paged-manifest.v1",
+  "release_tag": "camera-agent-paged-20261212-r1",
+  "created_utc": "2026-12-12T07:29:53Z",
+  "target": {
+    "soc": "Hi3403 / SS928V100",
+    "reference_board": "Euler Pi 2.0 (EulerPi-A)",
+    "sdk": "SS928V100_SDK_V2.0.2.2",
+    "npu_arch": "DPICO V100/V101"
+  },
+  "model_provenance": {
+    "name": "LiteLM-M (camera-agent fine-tune of openbmb/MiniCPM5-1B)",
+    "source_safetensors_sha256": "ccdd9b95fb16c6d880c165a0bcaf3899210db38dda396762b5b452fef648af8e",
+    "qat_bundle_name": "litelm_v5_zerotax_swiglu_qat_w8.pt",
+    "qat_bundle_sha256": "ce05b13fbac6f658d39d35eeecd64a45c2c9d60e207e2d837b6fbb4be3e51ab2",
+    "zero_leakage_six_gram_overlaps": 0,
+    "raw_checkpoint_included": false,
+    "sdk_libraries_included": false
+  },
+  "safety_scope": {
+    "camera_dispatch_allowed": false,
+    "note": "Reference-board (EulerPi-A) accuracy/latency qualification against frozen cpu_short_prompt_golden.json; does not authorize physical camera/PTZ actuation without application-layer policy validation."
+  },
+  "real_board_results": {
+    "benchmark": "cpu_short_prompt_golden.json (11 cases, 365 tokens, 810-tok shared prefix)",
+    "gate_v3_threshold": 362,
+    "native_s8": {
+      "forced_top1": 364,
+      "forced_total": 365,
+      "forced_top1_pct": 99.73,
+      "gate_v3_met_on_reference_board": true,
+      "forced_exact_cases": 10,
+      "free_off_exact_cases": 10,
+      "free_pld_exact_cases": 9,
+      "tool_name_exact_cases": 11,
+      "min_cos": 0.993508,
+      "p05_cos": 0.995808,
+      "p50_cos": 0.998519,
+      "mean_cos": 0.998329,
+      "cold_prefill_b32_ms": 3890.8,
+      "warm_810tok_prefix_ttft_ms": 474.1,
+      "warm_first_tok_exact_vs_cold": "11/11",
+      "decode_s8_off_tps": 15.14,
+      "decode_s8_pld_tps": 18.12,
+      "decode_s8_pld_peak_tps": 19.49,
+      "mmz_before_mb": 55.984,
+      "mmz_peak_mb": 2417.496,
+      "mmz_after_mb": 55.984,
+      "mmz_delta_mb": 0.0
+    },
+    "fp16_kv": {
+      "forced_top1": 360,
+      "forced_total": 365,
+      "forced_exact_cases": 6,
+      "free_exact_cases": 6,
+      "min_cos": 0.987557,
+      "p05_cos": 0.995386,
+      "mean_cos": 0.99822,
+      "prefill_b16_ms": 5499.8,
+      "decode_fp16_tps": 12.45,
+      "mmz_delta_mb": 0.0
+    },
+    "multiturn_4k_16k_pool": {
+      "max_pool_pages": 16,
+      "final_ctx_tokens": 4186,
+      "active_pages": 5,
+      "mmz_peak_mb": 2537.418,
+      "mmz_delta_mb": 0.0,
+      "turn1_dec_tps": 15.37,
+      "turn5_dec_tps": 12.34
+    }
+  },
+  "assets": [
+    {
+      "name": "litelm_prefill.om",
+      "role": "prefill-bos-pos0",
+      "bytes": 686999901,
+      "sha256": "b163b33752a6a536f4389db6d3ab9857ffab53fc5ce070ad5d599a12cc904447"
+    },
+    {
+      "name": "litelm_decode_paged16k_s8.om",
+      "role": "decode-paged-s8-b1",
+      "bytes": 687102540,
+      "sha256": "eb13173948fe6bdd6ad9498b966c4287553a0b64275a67d61f99e1234cea1f60"
+    },
+    {
+      "name": "litelm_verify_b8_paged16k_s8.om",
+      "role": "verify-paged-s8-b8",
+      "bytes": 688474060,
+      "sha256": "d5c56cdb6fa77532300b71ae58884b146d04c7b4099b5bceb12dcf5319f5b5ea"
+    },
+    {
+      "name": "litelm_prefill_b32_paged16k_s8.om",
+      "role": "prefill-paged-s8-b32",
+      "bytes": 689006732,
+      "sha256": "3979ecd38da8bf95c871494fbb3d77c2eb2b5ffae0bbdaab2a42bfb461c0ca79"
+    },
+    {
+      "name": "litelm_head_flat_b8.om",
+      "role": "verifier-lm-head-w8-b8-1div256",
+      "bytes": 202660466,
+      "sha256": "644045c0b2134f88148b3a63714ff2f96f3b6ccbc81c009fd620477b74809bd6"
+    },
+    {
+      "name": "litelm_decode_paged16k_fp16.om",
+      "role": "decode-paged-fp16-b1",
+      "bytes": 687079628,
+      "sha256": "9de8b3ac87d71deffc4d5d0d83aeff724b8b2a4fdf6eef1bf5c5cea4031ad82f"
+    },
+    {
+      "name": "litelm_prefill_b16_paged16k_fp16.om",
+      "role": "prefill-paged-fp16-b16",
+      "bytes": 688618284,
+      "sha256": "0041216e6a9bc93171aa149f6b998ebf45b1abdc763f37d9fadbe21945565673"
+    },
+    {
+      "name": "litelm_token_embedding.f16.bin",
+      "role": "token-embedding-f16",
+      "bytes": 401080320,
+      "sha256": "ed2f9861be6954c3fe1af1c57c59447d2d3f98f5859385902c9dfb05aec5ccff"
+    },
+    {
+      "name": "litelm_kv_s8_scales.json",
+      "role": "kv-s8-per-layer-scales",
+      "bytes": 735,
+      "sha256": "01d87151c8d8c80918368b49dfa80f4366b0697fec5a00a9dce5a175b8919af7"
+    },
+    {
+      "name": "camera-agent-paged-evidence.tar.gz",
+      "role": "board-verification-evidence",
+      "bytes": 16815,
+      "sha256": "3f308cb655795c3d0c9af3a2ac590f1a079fd4cfc3a1afb6e58c57f6f57e2e6d"
+    }
+  ],
+  "evidence_files": [
+    "board_v5b_camera11_s8_report.json",
+    "board_v5b_camera11_s8_cosine.json",
+    "board_v5b_camera11_fp16_report.json",
+    "board_v5b_camera11_fp16_cosine.json",
+    "litelm_m_final_board_summary.json"
+  ]
+}

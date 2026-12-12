@@ -4,6 +4,22 @@
 
 ## Unreleased
 
+### 摄像头 Agent（`LiteLM-M`）零 ATC 1K–16K PagedAttention 与硬件精确 QAT（`camera-agent-paged-20261212-r1`）
+
+- 新增 `experimental/zero_atc_compiler/repack_litelm_m.py`（零 ATC 直写 W8/QAT
+  重打包编译器：含 121 处 DPICO 硅片截断安全解锁、真零偏置 `1/256` 高精度 LM-Head、
+  以及正交复合的逐通道 `kv_eq_k/v` 与逐层 `alpha_k/v` 跨 `prefill/decode` 对齐）
+  与全 130,560 词表余弦评分器 `score_board_logits.py`。
+- Euler Pi 2.0（`SS928V100_SDK_V2.0.2.2`，释放后 `MMZ delta = +0.000 MB`，证据见
+  `release/camera-agent-paged/`）实板实测：统一 1K–16K `Native-S8` 冠军 `v5b` 达成
+  **`364 / 365`（`99.73%`）** Gate v3 forced Top-1（**`10 / 11`** 自由生成逐 Token
+  精确对齐、**`11 / 11`** 工具名全对）、全词表余弦 **`min = 0.99351 / mean = 0.99833`**、
+  冷预填 `prefill_b32` **`3,890.8 ms`**（较历史 ATC `74.5 s` 提速 `19.1×`）、810-tok
+  共享热前缀 TTFT **`474.1 ms`**（提速 `157×`，`11/11` 一致）、解码 **`15.14 / 18.12 tok/s`**
+  （`S8-OFF` / `S8-PLD`），并完成 16K 池 5 轮 4K 跨页（`4,186` tok）零漂移零泄漏验真。
+- 新增：[docs/CAMERA_AGENT_ZERO_ATC_QAT.zh-CN.md](docs/CAMERA_AGENT_ZERO_ATC_QAT.zh-CN.md)
+  与 [release/camera-agent-paged/README.zh-CN.md](release/camera-agent-paged/README.zh-CN.md)。
+
 ### 零 ATC Native-S8 PagedAttention、B32 预填充与 1-Layer EAGLE-NPU
 
 - 新增 `app/src/paged/` 板端分页与投机解码运行时（`board_acl_paged.py`、

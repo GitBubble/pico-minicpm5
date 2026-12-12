@@ -4,6 +4,26 @@
 
 ## Unreleased
 
+### Camera-Agent (`LiteLM-M`) Zero-ATC 1K–16K PagedAttention + Hardware-Exact QAT (`camera-agent-paged-20261212-r1`)
+
+- Added `experimental/zero_atc_compiler/repack_litelm_m.py` (Zero-ATC direct W8/QAT
+  weight & scale repacker with complete 121-node DPICO clamp widening across
+  `add_mid`, `rope_q`, `pv`, Cube FP16/S16, S16 vector quantizers, and head
+  `N03`, true zero-bias `1/256` LM-Head, and orthogonal per-channel `kv_eq_k/v`
+  + per-layer `alpha_k/v` parity) and `score_board_logits.py` (exact 130,560-vocab
+  cosine & margin scorer).
+- Measured on Euler Pi 2.0 (`SS928V100_SDK_V2.0.2.2`, `MMZ delta = +0.000 MB`,
+  records in `release/camera-agent-paged/`): unified 1K–16K `Native-S8`
+  `v5b` champion achieves **`364 / 365` (`99.73%`)** Gate v3 forced top-1
+  agreement (`10 / 11` exact forced & free-gen greedy parity, `11 / 11` exact
+  tool names), full-vocab cosine **`min = 0.99351 / mean = 0.99833`**,
+  **`3,890.8 ms`** cold `prefill_b32` (`19.1×` vs legacy ATC `74.5 s`),
+  **`474.1 ms`** warm 810-tok shared camera prefix TTFT (`157×` vs ATC, `11/11`
+  exact vs cold), **`15.14 / 18.12 tok/s`** (`S8-OFF` / `S8-PLD`), and verified
+  5-turn 4K multi-page continuation (`4,186` tok, 16K pool loaded, `+0.000 MB`).
+- New: [docs/CAMERA_AGENT_ZERO_ATC_QAT.md](docs/CAMERA_AGENT_ZERO_ATC_QAT.md)
+  and [release/camera-agent-paged/README.md](release/camera-agent-paged/README.md).
+
 ### Zero-ATC Native-S8 PagedAttention, B32 Prefill & 1-Layer EAGLE-NPU
 
 - Added the Native-S8 PagedAttention and speculative decoding board runtime

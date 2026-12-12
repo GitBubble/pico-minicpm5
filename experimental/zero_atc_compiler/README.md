@@ -34,6 +34,11 @@ PagedAttention, B32 Prefill, Batch-8 LM Head, 30K W4-PLUT Draft Head, and
   (`17.7 / 24.4 / 34.5 MiB`, board cosine `0.973 / 0.991 / 0.9988`).
 - `medusa_heads_n24.py`: Phase-4 Medusa-5 V1/V2 compiler (kept for ablation
   reproducibility).
+- `repack_litelm_m.py` & `score_board_logits.py`: Zero-ATC fine-tuned
+  MiniCPM5-1B (`LiteLM-M`) weight/scale/clamp repacker (`121` silicon clamp
+  unlocks, true zero-bias `1/256` head, per-channel `kv_eq_k/v` + `alpha_k/v`
+  parity) and 130,560-vocab S16 logit cosine scorer (`364/365` board top-1 in
+  pre-release [`camera-agent-paged-20261212-r1`](https://github.com/GitBubble/pico-minicpm5/releases/tag/camera-agent-paged-20261212-r1)).
 
 ## Inputs & environment variables
 

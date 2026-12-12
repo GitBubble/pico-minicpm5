@@ -1,0 +1,219 @@
+{
+  "project": "LiteLM-M Zero-ATC 1K-16K PagedAttention + Hardware-Exact QAT on Hi3403/SS928V100 (EulerPi-A)",
+  "source_checkpoint": {
+    "path": "LiteLM-M/model.safetensors (external; not included)",
+    "sha256": "ccdd9b95fb16c6d880c165a0bcaf3899210db38dda396762b5b452fef648af8e",
+    "modified": false
+  },
+  "official_benchmark": {
+    "golden_json": "release/camera_agent/cpu_short_prompt_golden.json",
+    "fp32_logits_ref": "camera11_fp32_logits.f16.npy (external reference)",
+    "cases": 11,
+    "total_tokens": 365,
+    "shared_prefix_tokens": 810,
+    "zero_leakage_six_gram_overlaps": 0
+  },
+  "deployed_real_board_champion": {
+    "name": "v5b (litelm_v5_zerotax_swiglu_qat_w8.pt)",
+    "bundle_path": "litelm_v5_zerotax_swiglu_qat_w8.pt",
+    "bundle_sha256": "ce05b13fbac6f658d39d35eeecd64a45c2c9d60e207e2d837b6fbb4be3e51ab2",
+    "archived_models_dir": "release:camera-agent-paged-20261212-r1",
+    "board_deploy_dir": "/opt/litelm-m-paged/models",
+    "board_reports_dir": "release/camera-agent-paged",
+    "real_board_native_s8": {
+      "forced_top1": 364,
+      "forced_total": 365,
+      "forced_top1_pct": 99.73,
+      "forced_exact_cases": 10,
+      "free_off_exact_cases": 10,
+      "free_pld_exact_cases": 9,
+      "tool_name_exact_cases": 11,
+      "min_cos": 0.993508,
+      "p01_cos": 0.994074,
+      "p05_cos": 0.995808,
+      "p50_cos": 0.998519,
+      "mean_cos": 0.998329,
+      "max_abs_diff_p95": 1.3025,
+      "cold_prefill_b32_ms": 3890.8,
+      "warm_810tok_prefix_ttft_ms": 474.1,
+      "warm_prefix_first_tok_exact_vs_cold": "11/11",
+      "decode_s8_off_tps": 15.14,
+      "decode_s8_pld_tps": 18.12,
+      "decode_s8_pld_peak_tps": 19.49,
+      "mmz_before_mb": 55.984,
+      "mmz_peak_mb": 2417.496,
+      "mmz_after_mb": 55.984,
+      "mmz_delta_mb": 0.0
+    },
+    "real_board_fp16_kv": {
+      "forced_top1": 360,
+      "forced_total": 365,
+      "forced_exact_cases": 6,
+      "free_exact_cases": 6,
+      "min_cos": 0.987557,
+      "p05_cos": 0.995386,
+      "p50_cos": 0.998517,
+      "mean_cos": 0.99822,
+      "prefill_b16_ms": 5499.8,
+      "decode_fp16_tps": 12.45,
+      "mmz_delta_mb": 0.0
+    },
+    "real_board_4k_multiturn_16k_pool": {
+      "max_pool_pages": 16,
+      "mmz_peak_mb": 2537.418,
+      "mmz_delta_mb": 0.0,
+      "turns": [
+        {
+          "turn": 1,
+          "ctx_len": 837,
+          "pages": 1,
+          "pf_ms": 3837.6,
+          "dec_tps": 15.37
+        },
+        {
+          "turn": 2,
+          "ctx_len": 1673,
+          "pages": 2,
+          "pf_ms": 5045.3,
+          "dec_tps": 14.47
+        },
+        {
+          "turn": 3,
+          "ctx_len": 2511,
+          "pages": 3,
+          "pf_ms": 6008.5,
+          "dec_tps": 13.67
+        },
+        {
+          "turn": 4,
+          "ctx_len": 3349,
+          "pages": 4,
+          "pf_ms": 6995.8,
+          "dec_tps": 12.97
+        },
+        {
+          "turn": 5,
+          "ctx_len": 4186,
+          "pages": 5,
+          "pf_ms": 8349.1,
+          "dec_tps": 12.34
+        }
+      ]
+    }
+  },
+  "real_board_progression": [
+    {
+      "version": "Historical ATC",
+      "mode": "legacy",
+      "forced": "353-360/365",
+      "free_exact": "3-5/11",
+      "min_cos": "0.975-0.986",
+      "cold_pf_ms": 74500.0,
+      "notes": "Cross-context drift, 74.5s prefill"
+    },
+    {
+      "version": "v1",
+      "mode": "FP16-KV",
+      "forced": "349/365",
+      "free_exact": "1/11",
+      "min_cos": 0.96774,
+      "p05_cos": 0.98216,
+      "mean_cos": 0.99438,
+      "notes": "Direct W8 + 1/256 head"
+    },
+    {
+      "version": "v2",
+      "mode": "Native-S8",
+      "forced": "356/365",
+      "free_exact": "4/11 (PLD 5/11)",
+      "min_cos": 0.9731,
+      "p05_cos": 0.98838,
+      "mean_cos": 0.9954,
+      "notes": "QEP+GPTQ + L09 alpha_k=0.65"
+    },
+    {
+      "version": "v3",
+      "mode": "Native-S8",
+      "forced": "359/365",
+      "free_exact": "7/11 (PLD 6/11)",
+      "min_cos": 0.97511,
+      "p05_cos": 0.9886,
+      "mean_cos": 0.99565,
+      "notes": "HW-exact subnormal-exact GPTQ"
+    },
+    {
+      "version": "v4",
+      "mode": "Native-S8",
+      "forced": "359/365",
+      "free_exact": "5/11 (PLD 6/11)",
+      "min_cos": 0.97552,
+      "p05_cos": 0.99176,
+      "mean_cos": 0.99694,
+      "notes": "+ Unlocked add_mid/rope_q/pv/head clamps"
+    },
+    {
+      "version": "v4b",
+      "mode": "Native-S8",
+      "forced": "357/365",
+      "free_exact": "3/11 (PLD 4/11)",
+      "min_cos": 0.98565,
+      "p05_cos": 0.99266,
+      "mean_cos": 0.99729,
+      "notes": "Pure subnormal-exact GPTQ + unlocked clamps"
+    },
+    {
+      "version": "v5 (qat_hwexact)",
+      "mode": "FP16-KV",
+      "forced": "361/365",
+      "free_exact": "7/11",
+      "min_cos": 0.98686,
+      "p05_cos": 0.99584,
+      "mean_cos": 0.9982,
+      "notes": "M5 Max KL-QAT + SwiGLU + KV-Eq + Phase-B"
+    },
+    {
+      "version": "v5 (qat_hwexact)",
+      "mode": "Native-S8",
+      "forced": "355/365",
+      "free_exact": "3/11 (PLD 5/11)",
+      "min_cos": 0.9895,
+      "p05_cos": 0.99568,
+      "mean_cos": 0.99817,
+      "notes": "Same bundle in Native-S8"
+    },
+    {
+      "version": "v5c (phase_b_backup)",
+      "mode": "FP16-KV",
+      "forced": "360/365",
+      "free_exact": "8/11",
+      "min_cos": 0.9821,
+      "p05_cos": 0.99579,
+      "mean_cos": 0.99807,
+      "notes": "Alt QAT finalist (FP16 8/11 free)"
+    },
+    {
+      "version": "v5c (phase_b_backup)",
+      "mode": "Native-S8",
+      "forced": "363/365",
+      "free_exact": "9/11 (PLD 6/11)",
+      "min_cos": 0.9871,
+      "p05_cos": 0.99542,
+      "mean_cos": 0.99816,
+      "notes": "Alt QAT finalist (S8 363/365, 9/11 free)"
+    },
+    {
+      "version": "v5b (zerotax_swiglu_qat) [CHAMPION]",
+      "mode": "Native-S8",
+      "forced": "364/365",
+      "free_exact": "10/11 (PLD 9/11)",
+      "min_cos": 0.99351,
+      "p05_cos": 0.99581,
+      "mean_cos": 0.99833,
+      "cold_pf_ms": 3890.8,
+      "warm_ttft_ms": 474.1,
+      "dec_off_tps": 15.14,
+      "dec_pld_tps": 18.12,
+      "notes": "DEPLOYED CHAMPION: 99.73% forced, 10/11 exact free-gen, >0.993 min_cos, 0.0 MB MMZ leak"
+    }
+  ]
+}

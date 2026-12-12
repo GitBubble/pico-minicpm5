@@ -309,7 +309,7 @@ class PagedKVPool:
         and drops the oldest middle pages from `session.page_table` until len(page_table) <= max_active_pages.
         Returns the number of evicted pages.
         """
-        assert max_active_pages >= sink_pages + 1
+        assert max_active_pages >= sink_pages
         evicted = 0
         while len(session.page_table) > max_active_pages:
             drop_idx = sink_pages

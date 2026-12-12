@@ -692,3 +692,86 @@ def test_verify_b8_tile15_anchoring_and_eagle_adaptive_depth_d7(tmp_path: Path) 
         depths.append(depths[par] + 1)
     assert max(depths) == 7
     drafter.close()
+
+
+def test_context_adaptive_eagle_tiers_and_exact_capacity_eviction(tmp_path: Path) -> None:
+    from paged.minicpm5_s8_engine import MiniCPM5S8ComboEngine
+    from paged.paged_kv_manager import PAGE_SLOTS, PagedKVPoolS8
+    from paged.speculative_decoder import EagleTreeDrafter
+
+    class _DummyRope:
+        def write_into(self, mv, off: int, pos: int) -> None:
+            pass
+
+        def write_into_slots_addr(self, dst_addr: int, dst_mv: memoryview, offs, pos: int) -> None:
+            pass
+
+    rt = _FakeSvpRuntime()
+    vocab_bin = tmp_path / "vocab.bin"
+    vocab_bin.write_bytes(struct.pack("<5120I", *range(5120)))
+
+    # 1) Tight pool (max_pool_pages == max_active_pages == 3) must evict BEFORE alloc (zero OOM!)
+    drafter = EagleTreeDrafter(
+        rt,
+        eagle_om="unused.om",
+        head_draft_om="unused.om",
+        vocab_ids_bin=str(vocab_bin),
+        rope_writer=_DummyRope(),
+        max_pool_pages=3,
+        max_active_pages=3,
+        sink_pages=1,
+        max_depth=6,
+        frontier_width=2,
+        single_branch_p=0.88,
+        min_frontier_p=0.15,
+        depth_min_ps=(0.65, 0.52, 0.58, 0.62, 0.66),
+        context_adaptive=True,
+    )
+    # Verify context-adaptive tiers (1K vs 2-5K vs 6-16K)
+    d1, w1, sp1, mfp1, p1 = drafter.resolve_context_params(1)
+    assert (d1, w1, sp1, mfp1, p1) == (6, 2, 0.88, 0.15, (0.65, 0.52, 0.58, 0.62, 0.66))
+    d4, w4, sp4, mfp4, p4 = drafter.resolve_context_params(4)
+    assert (d4, w4, sp4, mfp4) == (6, 3, 0.86, 0.12)
+    assert p4 is not None and abs(p4[0] - 0.65 * 0.86) < 1e-3
+    d10, w10, sp10, mfp10, p10 = drafter.resolve_context_params(10)
+    assert (d10, w10, sp10, mfp10) == (7, 4, 0.84, 0.10)
+    assert p10 is not None and abs(p10[0] - 0.65 * 0.72) < 1e-3
+    d16, w16, _, _, _ = drafter.resolve_context_params(16)
+    assert (d16, w16) == (7, 4)
+    drafter.context_adaptive = False
+    assert drafter.resolve_context_params(10) == (6, 2, 0.88, 0.15, (0.65, 0.52, 0.58, 0.62, 0.66))
+
+    # Simulate filling 5 full pages in a 3-page tight EAGLE pool (must pin Page 0 and never OOM!)
+    st = drafter.create_session("tight_e")
+    drafter._ensure_page(st)
+    sink_pid = st.page_table[0]
+    for pg_i in range(5):
+        st.resident_tokens.extend(range(pg_i * PAGE_SLOTS, (pg_i + 1) * PAGE_SLOTS))
+        st.tail_len = PAGE_SLOTS
+        drafter._maybe_seal_and_evict(st)
+        assert len(st.page_table) <= 3
+        assert st.page_table[0] == sink_pid
+    drafter.close()
+
+    # 2) Same tight-pool eviction test on 24L MiniCPM5S8ComboEngine._maybe_seal_and_evict!
+    eng = object.__new__(MiniCPM5S8ComboEngine)
+    eng.pool = PagedKVPoolS8(rt, max_pages=3)
+    eng.max_active_pages = 3
+    eng.sink_pages = 1
+    eng.eagle_drafter = None
+    eng.spec_min_draft = 2
+    eng.sessions = {}
+    eng._drafters = {}
+    sess = eng.create_session("tight_t")
+    sess.page_table = [eng.pool.alloc_page()]
+    t_sink = sess.page_table[0]
+    evicted_total = 0
+    for pg_i in range(5):
+        sess.resident_tokens.extend(range(pg_i * PAGE_SLOTS, (pg_i + 1) * PAGE_SLOTS))
+        sess.tail_len = PAGE_SLOTS
+        evicted_total += eng._maybe_seal_and_evict(sess)
+        assert len(sess.page_table) <= 3
+        assert sess.page_table[0] == t_sink
+    assert evicted_total == 3
+    eng.close_session("tight_t")
+    assert eng.pool.stats()["active_pages_in_use"] == 0

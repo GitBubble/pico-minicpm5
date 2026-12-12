@@ -146,6 +146,7 @@ class MiniCPM5S8ComboEngine:
         eagle_single_branch_p: float = 0.82,
         eagle_min_frontier_p: float = 0.12,
         eagle_depth_min_ps: Optional[Sequence[float]] = None,
+        eagle_context_adaptive: bool = True,
         eagle_pos_offset: int = 0,
         pld_priority_min: int = 3,
         pld_min_gram: int = 3,
@@ -278,6 +279,7 @@ class MiniCPM5S8ComboEngine:
                 single_branch_p=eagle_single_branch_p,
                 min_frontier_p=eagle_min_frontier_p,
                 depth_min_ps=eagle_depth_min_ps,
+                context_adaptive=eagle_context_adaptive,
                 pos_offset=eagle_pos_offset,
             )
 
@@ -445,13 +447,14 @@ class MiniCPM5S8ComboEngine:
             canon_pid, bhash, _dedup = self.pool.seal_page(tail_pid, parent_hash, page_toks)
             session.page_table[-1] = canon_pid
             session.page_hashes.append(bhash)
+            # Evict oldest middle page BEFORE allocating new tail page so max_pool_pages == max_active_pages never OOMs!
+            if len(session.page_table) >= self.max_active_pages:
+                evicted = self.pool.evict_session_sliding_window(
+                    session, max_active_pages=self.max_active_pages - 1, sink_pages=self.sink_pages
+                )
             new_pid = self.pool.alloc_page()
             session.page_table.append(new_pid)
             session.tail_len = 0
-            if len(session.page_table) > self.max_active_pages:
-                evicted = self.pool.evict_session_sliding_window(
-                    session, max_active_pages=self.max_active_pages, sink_pages=self.sink_pages
-                )
         return evicted
 
     def _step_decode_s1(self, session: PagedSession, tok_id: int) -> Tuple[bytes, float]:
@@ -1446,10 +1449,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default="0.65,0.52,0.58,0.62,0.66",
         help="Comma-separated per-depth optimal-stopping thresholds for d=2..max_depth (pass 'none' to disable).",
     )
+    ap.add_argument("--no-eagle-context-adaptive", action="store_true", help="Disable page-count-aware dynamic EAGLE depth/width scaling.")
     ap.add_argument("--pld-min-gram", type=int, default=3, help="Minimum n-gram match size for PLD priority in hybrid modes.")
     ap.add_argument("--enable-ema-gate", action="store_true", help="Enable EMA low-acceptance auto-throttle.")
     ap.add_argument("--no-decode-s1", action="store_true", help="Skip loading decode_paged16k_s8.om (~655 MiB MMZ saved; routes S1 through verify_b8).")
-    ap.add_argument("--max-pool-pages", type=int, default=32)
+    ap.add_argument("--max-pool-pages", type=int, default=18)
     ap.add_argument("--max-active-pages", type=int, default=16)
     return ap
 
@@ -1482,6 +1486,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         draft_vocab_bin=os.path.join(mdir, "draft_vocab_ids_30720.bin"),
         eagle_max_depth=args.eagle_depth,
         eagle_depth_min_ps=depth_min_ps,
+        eagle_context_adaptive=not args.no_eagle_context_adaptive,
         pld_min_gram=args.pld_min_gram,
         enable_ema_gate=args.enable_ema_gate,
     )

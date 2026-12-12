@@ -109,6 +109,10 @@ _ROPE_BYTES = HEAD_DIM * HEAD_DIM * 4  # 65,536 B
 _HIDDEN_BYTES = 24576
 _MASK_BYTES = 4096
 _S8_TOK_KV_BYTES = 6144                # [24, 2, 128] S8
+# DPICO 64-slot attention reduction tile 15 ([960..1023]); anchoring verify_b8 at 1016..1023
+# places candidates in the exact same hardware reduction tile as decode_s1 (slot 1023) with
+# zero overflow into kv1 (1016 + 8 == 1024), restoring 100% bit-exact root parity with decode_s1!
+_VERIFY_TILE15_BASE = 1016
 
 
 class MiniCPM5S8ComboEngine:
@@ -141,8 +145,11 @@ class MiniCPM5S8ComboEngine:
         eagle_branch_k: int = 2,
         eagle_single_branch_p: float = 0.82,
         eagle_min_frontier_p: float = 0.12,
+        eagle_depth_min_ps: Optional[Sequence[float]] = None,
         eagle_pos_offset: int = 0,
         pld_priority_min: int = 3,
+        pld_min_gram: int = 3,
+        verify_tile15_anchor: bool = True,
         enable_ema_gate: bool = False,
         ema_thresh: float = 1.38,
         ema_cooldown_steps: int = 4,
@@ -153,6 +160,8 @@ class MiniCPM5S8ComboEngine:
         self.spec_mode = spec_mode
         self.spec_min_draft = spec_min_draft
         self.pld_priority_min = pld_priority_min
+        self.pld_min_gram = pld_min_gram
+        self.verify_tile15_anchor = verify_tile15_anchor
         self.enable_ema_gate = enable_ema_gate
         self.ema_thresh = ema_thresh
         self.ema_cooldown_steps = ema_cooldown_steps
@@ -268,6 +277,7 @@ class MiniCPM5S8ComboEngine:
                 branch_k=eagle_branch_k,
                 single_branch_p=eagle_single_branch_p,
                 min_frontier_p=eagle_min_frontier_p,
+                depth_min_ps=eagle_depth_min_ps,
                 pos_offset=eagle_pos_offset,
             )
 
@@ -301,18 +311,25 @@ class MiniCPM5S8ComboEngine:
             valid = min(1024, tail_len + min(i, active_count - 1) + 1)
             dst_mv[off : off + valid * 4] = b"\x00" * (valid * 4)
 
-    def _fill_tree_masks(self, dst_buf: MmzBuffer, tail_len: int, parents: Sequence[int]):
+    def _fill_tree_masks(
+        self,
+        dst_buf: MmzBuffer,
+        tail_len: int,
+        parents: Sequence[int],
+        scatter_base: Optional[int] = None,
+    ):
         """Write exact [8, 1024] FP32 Tree-Attention masks into `verify_b8` `in[1]` via C burst write!"""
         m = len(parents)
+        s_base = tail_len if scatter_base is None else scatter_base
         clib = self._c_lib
-        if clib is not None:
+        if clib is not None and dst_buf.addr:
             dst_addr = dst_buf.addr
             c_ex = self._c_extra
             for i in range(8):
                 cur = i if i < m else (m - 1)
                 n_ex = 0
                 while cur >= 0:
-                    c_ex[n_ex] = tail_len + cur
+                    c_ex[n_ex] = s_base + cur
                     n_ex += 1
                     cur = parents[cur]
                 clib.fast_fill_mask_row(dst_addr + i * _MASK_BYTES, tail_len, c_ex, n_ex)
@@ -330,7 +347,7 @@ class MiniCPM5S8ComboEngine:
                     row[0 : tail_len * 4] = prefix_zeros
                 cur = i
                 while cur >= 0:
-                    p_off = (tail_len + cur) * 4
+                    p_off = (s_base + cur) * 4
                     row[p_off : p_off + 4] = zero_f32
                     cur = parents[cur]
                 dst_mv[off : off + _MASK_BYTES] = row
@@ -353,8 +370,13 @@ class MiniCPM5S8ComboEngine:
         m = 1 + len(tree)
         assert 1 <= m <= 8
         assert session.next_pos > 0 and session.tail_len + 8 <= PAGE_SLOTS
+        s_base = (
+            _VERIFY_TILE15_BASE
+            if (getattr(self, "verify_tile15_anchor", True) and session.tail_len <= _VERIFY_TILE15_BASE)
+            else session.tail_len
+        )
         self.pool.activate_page_table(session.page_table)
-        self.pool.set_tail_len(session.tail_len)
+        self.pool.set_tail_len(s_base)
 
         toks = [root_tok] + [tok for _, tok in tree]
         parents = [-1] + [par for par, _ in tree]
@@ -374,7 +396,7 @@ class MiniCPM5S8ComboEngine:
                 self._b8_rope_pos[i] = pos_i
         for pos_i, slot_list in pos_groups.items():
             self.rope.write_into_slots_addr(in2_addr, in2_mv, [s * _ROPE_BYTES for s in slot_list], pos_i)
-        self._fill_tree_masks(self._b8_in1, session.tail_len, parents)
+        self._fill_tree_masks(self._b8_in1, session.tail_len, parents, scatter_base=s_base)
 
         dt_verify = self.verify_b8.execute()
         targets, dt_head = self.head_b8.argmax_from_mmz_buf(self._b8_o2, m)
@@ -489,14 +511,19 @@ class MiniCPM5S8ComboEngine:
         assert 1 <= m <= 8
         assert session.next_pos > 0 and session.tail_len + m <= PAGE_SLOTS
 
-        if session.tail_len <= 1016:
-            s_base = session.tail_len
+        use_t15_single = (
+            m == 1
+            and session.tail_len <= _VERIFY_TILE15_BASE
+            and getattr(self, "verify_tile15_anchor", True)
+        )
+        if session.tail_len <= _VERIFY_TILE15_BASE:
+            s_base = _VERIFY_TILE15_BASE if use_t15_single else session.tail_len
             offset = 0
             batch = list(chunk_toks)
             base_pos = session.next_pos
         else:
-            s_base = 1016
-            offset = session.tail_len - 1016
+            s_base = _VERIFY_TILE15_BASE
+            offset = session.tail_len - _VERIFY_TILE15_BASE
             assert 1 <= offset <= 6 and offset + m <= 7
             replay = session.resident_tokens[-offset:]
             assert len(replay) == offset
@@ -525,7 +552,10 @@ class MiniCPM5S8ComboEngine:
                     self.rope.write_into(in2_mv, i * _ROPE_BYTES, pos_i)
                 self._b8_rope_pos[i] = pos_i
 
-        if clib is not None and self._b8_in1.addr:
+        if use_t15_single:
+            # Single token anchored at Tile-15 slot 1016 (100% bit-exact with decode_s1 slot 1023!)
+            self._fill_tree_masks(self._b8_in1, session.tail_len, (-1,), scatter_base=_VERIFY_TILE15_BASE)
+        elif clib is not None and self._b8_in1.addr:
             in1_addr = self._b8_in1.addr
             for i in range(8):
                 bi = i if i < total else (total - 1)
@@ -616,21 +646,33 @@ class MiniCPM5S8ComboEngine:
         m = len(batch_toks)
         assert 1 <= m <= 8
         assert session.next_pos > 0 and session.tail_len + m <= PAGE_SLOTS
+        s_base = (
+            _VERIFY_TILE15_BASE
+            if (getattr(self, "verify_tile15_anchor", True) and session.tail_len <= _VERIFY_TILE15_BASE)
+            else session.tail_len
+        )
         self.pool.activate_page_table(session.page_table)
-        self.pool.set_tail_len(session.tail_len)
+        self.pool.set_tail_len(s_base)
 
         in0_mv, in2_mv = self._b8_in0.mv, self._b8_in2.mv
+        in0_addr, in2_addr = self._b8_in0.addr, self._b8_in2.addr
         base_pos = session.next_pos
-        pad_tok = batch_toks[-1]
+        clib = self._c_lib
         for i in range(m):
             tok_id = batch_toks[i]
             pos_i = base_pos + i
-            off0 = i * _HIDDEN_BYTES
-            in0_mv[off0 : off0 + _HIDDEN_BYTES] = self.embed.get_c4(tok_id)
+            if clib is not None and in0_addr:
+                self.embed.write_c4_to_addr(tok_id, in0_addr, in0_mv, i * _HIDDEN_BYTES)
+            else:
+                in0_mv[i * _HIDDEN_BYTES : (i + 1) * _HIDDEN_BYTES] = self.embed.get_c4(tok_id)
             if self._b8_rope_pos[i] != pos_i:
-                self.rope.write_into(in2_mv, i * _ROPE_BYTES, pos_i)
+                if clib is not None and in2_addr:
+                    self.rope.write_into_slots_addr(in2_addr, in2_mv, (i * _ROPE_BYTES,), pos_i)
+                else:
+                    self.rope.write_into(in2_mv, i * _ROPE_BYTES, pos_i)
                 self._b8_rope_pos[i] = pos_i
-        self._fill_batch_masks(self._b8_in1.mv, 8, session.tail_len, m)
+        # Causal chain is a degenerate tree with parents = [-1, 0, 1, ..., m-2]
+        self._fill_tree_masks(self._b8_in1, session.tail_len, tuple(range(-1, m - 1)), scatter_base=s_base)
 
         dt_verify = self.verify_b8.execute()
         targets, dt_head = self.head_b8.argmax_from_mmz_buf(self._b8_o2, m)
@@ -829,8 +871,12 @@ class MiniCPM5S8ComboEngine:
         self.pool.pages[sess.page_table[-1]].token_count = psess.tail_len
 
         drafter = self._drafters[session_id]
-        drafter.reset()
-        drafter.extend(psess.resident_tokens)
+        n_pre = len(psess.resident_tokens)
+        if len(drafter.tokens) >= n_pre and drafter.tokens[:n_pre] == psess.resident_tokens:
+            drafter.truncate(n_pre)
+        else:
+            drafter.reset()
+            drafter.extend(psess.resident_tokens)
 
         if esrc is not None and edst is not None and self.eagle_drafter is not None:
             for extra_epid in edst.page_table[len(esrc.page_table) :]:
@@ -1091,7 +1137,7 @@ class MiniCPM5S8ComboEngine:
 
             if mode in ("eagle_hybrid", "eagle_only") and room >= 8 and max_k >= 1:
                 if mode == "eagle_hybrid" and max_k >= self.pld_priority_min:
-                    pld_cand = drafter.draft(max_k)
+                    pld_cand = drafter.draft(max_k, min_gram=self.pld_min_gram)
                     if len(pld_cand) >= self.pld_priority_min:
                         draft = pld_cand
                 if not draft and self.eagle_drafter is not None and eagle_pending:
@@ -1106,7 +1152,7 @@ class MiniCPM5S8ComboEngine:
                         used_eagle = bool(tree)
             elif mode in ("medusa_hybrid", "medusa_only") and room >= 8 and max_k >= 1:
                 if mode == "medusa_hybrid" and max_k >= self.pld_priority_min:
-                    pld_cand = drafter.draft(max_k)
+                    pld_cand = drafter.draft(max_k, min_gram=self.pld_min_gram)
                     if len(pld_cand) >= self.pld_priority_min:
                         draft = pld_cand
                 if not draft and self.medusa_drafter is not None:
@@ -1190,9 +1236,19 @@ class MiniCPM5S8ComboEngine:
                 sess.resident_tokens.extend(committed_toks)
 
                 if eagle_track:
-                    o2_mv = self._b8_o2.mv
-                    for si, etok in zip(kept_slots, emitted[:keep]):
-                        eagle_pending.append((bytes(o2_mv[si * _HIDDEN_BYTES : (si + 1) * _HIDDEN_BYTES]), etok))
+                    clib = self._c_lib
+                    if clib is not None and self._b8_o2.addr and self.eagle_drafter is not None and len(eagle_pending) + keep <= 16:
+                        base_ci = len(eagle_pending)
+                        c_addrs = self.eagle_drafter._commit_pool_addrs
+                        o2_addr = self._b8_o2.addr
+                        for j_ci, (si, etok) in enumerate(zip(kept_slots, emitted[:keep])):
+                            dst_a = c_addrs[base_ci + j_ci]
+                            clib.fast_copy_u64(dst_a, o2_addr + si * _HIDDEN_BYTES, _HIDDEN_BYTES)
+                            eagle_pending.append((dst_a, etok))
+                    else:
+                        o2_mv = self._b8_o2.mv
+                        for si, etok in zip(kept_slots, emitted[:keep]):
+                            eagle_pending.append((bytes(o2_mv[si * _HIDDEN_BYTES : (si + 1) * _HIDDEN_BYTES]), etok))
 
                 new_non_eos = [t for t in emitted[:keep] if t not in EOS_IDS]
                 if new_non_eos:
@@ -1252,9 +1308,19 @@ class MiniCPM5S8ComboEngine:
                 sess.resident_tokens.extend(committed_toks)
 
                 if eagle_track:
-                    o2_mv = self._b8_o2.mv
-                    for si in range(keep):
-                        eagle_pending.append((bytes(o2_mv[si * _HIDDEN_BYTES : (si + 1) * _HIDDEN_BYTES]), emitted[si]))
+                    clib = self._c_lib
+                    if clib is not None and self._b8_o2.addr and self.eagle_drafter is not None and len(eagle_pending) + keep <= 16:
+                        base_ci = len(eagle_pending)
+                        c_addrs = self.eagle_drafter._commit_pool_addrs
+                        o2_addr = self._b8_o2.addr
+                        for si in range(keep):
+                            dst_a = c_addrs[base_ci + si]
+                            clib.fast_copy_u64(dst_a, o2_addr + si * _HIDDEN_BYTES, _HIDDEN_BYTES)
+                            eagle_pending.append((dst_a, emitted[si]))
+                    else:
+                        o2_mv = self._b8_o2.mv
+                        for si in range(keep):
+                            eagle_pending.append((bytes(o2_mv[si * _HIDDEN_BYTES : (si + 1) * _HIDDEN_BYTES]), emitted[si]))
 
                 new_non_eos = [t for t in emitted[:keep] if t not in EOS_IDS]
                 if new_non_eos:
@@ -1292,7 +1358,10 @@ class MiniCPM5S8ComboEngine:
         if eagle_track and eagle_pending:
             if len(eagle_pending) > 1:
                 self.eagle_drafter.commit_pairs(session_id, eagle_pending[:-1], self.embed)
-            self.eagle_drafter.sessions[session_id].last_h_c4 = eagle_pending[-1][0]
+            last_h = eagle_pending[-1][0]
+            self.eagle_drafter.sessions[session_id].last_h_c4 = (
+                ctypes.string_at(last_h, _HIDDEN_BYTES) if isinstance(last_h, int) else last_h
+            )
 
         dec_wall_ms = (time.perf_counter() - t_dec0) * 1000.0
         reply = self.tokenizer.decode(generated, skip_special_tokens=True)
@@ -1370,7 +1439,14 @@ def build_arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--model-dir", type=str, default=_PAGED_MODEL_DIR, help="Directory holding paged/EAGLE .om files & scales.")
     ap.add_argument("--base-root", type=str, default=os.environ.get("PICO_MINICPM5_ROOT", "/opt/pico-minicpm5"), help="Base deployment dir holding models/prefill.om and assets/.")
     ap.add_argument("--eagle-variant", choices=("w4", "hybrid", "w8"), default="w4")
-    ap.add_argument("--eagle-depth", type=int, default=3)
+    ap.add_argument("--eagle-depth", type=int, default=6)
+    ap.add_argument(
+        "--eagle-depth-min-ps",
+        type=str,
+        default="0.65,0.52,0.58,0.62,0.66",
+        help="Comma-separated per-depth optimal-stopping thresholds for d=2..max_depth (pass 'none' to disable).",
+    )
+    ap.add_argument("--pld-min-gram", type=int, default=3, help="Minimum n-gram match size for PLD priority in hybrid modes.")
     ap.add_argument("--enable-ema-gate", action="store_true", help="Enable EMA low-acceptance auto-throttle.")
     ap.add_argument("--no-decode-s1", action="store_true", help="Skip loading decode_paged16k_s8.om (~655 MiB MMZ saved; routes S1 through verify_b8).")
     ap.add_argument("--max-pool-pages", type=int, default=32)
@@ -1384,6 +1460,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     broot = args.base_root
     use_eagle = args.spec_mode in ("eagle_hybrid", "eagle_only")
     eagle_om = os.path.join(mdir, f"eagle_b8_s8_{args.eagle_variant}.om") if use_eagle else None
+    depth_min_ps = (
+        tuple(float(x.strip()) for x in args.eagle_depth_min_ps.split(",") if x.strip())
+        if (args.eagle_depth_min_ps and args.eagle_depth_min_ps.strip().lower() != "none")
+        else None
+    )
     eng = MiniCPM5S8ComboEngine(
         decode_s8_om=None if args.no_decode_s1 else os.path.join(mdir, "decode_paged16k_s8.om"),
         verify_b8_om=os.path.join(mdir, "verify_b8_paged16k_s8.om"),
@@ -1400,6 +1481,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         head_draft_om=os.path.join(mdir, "head_draft_30k_w4.om"),
         draft_vocab_bin=os.path.join(mdir, "draft_vocab_ids_30720.bin"),
         eagle_max_depth=args.eagle_depth,
+        eagle_depth_min_ps=depth_min_ps,
+        pld_min_gram=args.pld_min_gram,
         enable_ema_gate=args.enable_ema_gate,
     )
     try:

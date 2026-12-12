@@ -4,7 +4,7 @@
 
 本文档记录将客户微调摄像头 Agent 基础模型（`LiteLM-M`，基于 `openbmb/MiniCPM5-1B` 全量微调）部署至 **Euler Pi 2.0（Hi3403 / SS928V100，`SS928V100_SDK_V2.0.2.2`）** 的零 ATC 二进制重打包、121 处 DPICO 硅片截断审计与零泄漏硬件精确 QAT 完整工程成果。
 
-在统一单套 1K–16K `Native-S8` 引擎上，实板实测（`[REAL-board]`）达成：**`364 / 365`（`99.73%`）Teacher-Forced Top-1 一致率**、**`10 / 11` 独立自由生成逐 Token 完全对齐 CPU FP32**（`11/11` 工具名全对）、**全 130,560 词表余弦 `min_cos = 0.99351 / mean_cos = 0.99833`**、**`3.89 s` 冷预填**（较历史 ATC `74.5 s` 提速 **19.1×**）、**`474.1 ms` 810-tok 共享热前缀 TTFT**（提速 **157×**）、**`15.14–18.12 tok/s`** 解码吞吐与 **`+0.000 MB` MMZ 零泄漏**。
+在统一单套 1K–16K `Native-S8` 引擎上，实板实测（`[REAL-board]`）达成：**`364 / 365`（`99.73%`）Teacher-Forced Top-1 一致率**、**`10 / 11` 独立自由生成逐 Token 完全对齐 CPU FP32**（`11/11` 工具名全对）、**全 130,560 词表余弦 `min_cos = 0.99351 / mean_cos = 0.99833`**、**`3.89 s` 冷预填**（较历史 ATC `74.5 s` 提速 **19.1×**）、**`474.1 ms` / `503.4 ms` 810-tok 共享热前缀 TTFT**（提速 **157× / 148×**）；叠加专属 **零 ATC 1-Layer EAGLE-NPU + 30K 词表树投机解码（`r2`）** 后，在目标主模型 `v5b` 零改动前提下，解码速度进一步跃升至 **`23.58 tok/s`（10 个工具调用均值 `24.67 tok/s`、峰值 `29.05 tok/s`）**，保持 **`10/11` 语义工具+参数一致**与 **`+0.000 MB` MMZ 零泄漏**。
 
 > **口径与安全边界说明**：文中所有 `[REAL-board]` 数据均为 Euler Pi 2.0 参考开发板真实运行结果，基准为冻结的官方 11 用例 / 365 Token（含 EOS、共享 810-tok 系统前缀）`cpu_short_prompt_golden.json`。`camera_dispatch_allowed` 保持 `false`（仅证明模型精度与推理性能，不授权物理云台/相机执行）。发布产物不包含任何 SDK 动态库或原始 FP32 `.safetensors` 权重。
 
@@ -59,4 +59,41 @@
   - Turn 4（`3,349 tok`，4 页）：`pf = 6,995.8 ms`，`dec = 12.97 tok/s`
   - Turn 5（`4,186 tok`，5 页）：`pf = 8,349.1 ms`，`dec = 12.34 tok/s`
 
-预编译且经过实板验真的 `.om` 交付包与校验和发布在 [`camera-agent-paged-20261212-r1`](https://github.com/GitBubble/pico-minicpm5/releases/tag/camera-agent-paged-20261212-r1)，本地清单与实板证据见 [`release/camera-agent-paged/`](../release/camera-agent-paged/README.zh-CN.md)。
+---
+
+## 4. `LiteLM-M` 专属零 ATC 1-Layer EAGLE-NPU + 30K 词表加速（`r2`，`[REAL-board]`）
+
+在**不修改已发布 `v5b` 主模型任何字节**的前提下，`r2` 新增 `LiteLM-M` 专属 **1-Layer EAGLE-NPU（33.04M 参数，由 `LiteLM-M` 第 23 层热启动）+ 30,720 精简词表 W4-PLUT 草稿头**：
+
+- **严格零泄漏训练**：采用 `2,852` 条序列（`942,587` Token：13 个非摄像头领域的 `801` 条工具调用 On-Policy 轨迹 + `701` 条通用中英代码推理轨迹 + `1,350` 条 C4/WikiZH/CPython 语料），经独立审计对 `camera11` **6-gram 重叠 = `0`**、摄像头/云台禁用词命中 = **`0`**。
+- **30,720 DPICO 对齐草稿词表**：在严格未见 `camera11` 上覆盖率 **`97.26%`（355/365）**（`val_tool = 99.91%`）；直接基于 `litelm_head_flat_donorscale.om` 零 ATC 裁剪编译（`weight_cos = 0.99340`，`23.00 MiB`）。
+- **极小体积增量（推荐 W4 组合）**：`litelm_eagle_b8_s8_w4.om`（`17.67 MiB`，权重余弦 `0.99062–0.99409`）+ `litelm_head_draft_30k_w4.om`（`23.00 MiB`）+ `litelm_draft_vocab_ids_30720.bin`（`0.12 MiB`）合计仅 **`40.79 MiB`** 磁盘，MMZ 仅增 **`+78.9 MB`**（`2,417.5 → 2,496.4 MB`），释放后 **`+0.000 MB`**。
+
+### 4.1 `camera11` 实板多配置横向对比（`[REAL-board]`，Euler Pi 2.0）
+
+| 配置（`v5b` 主模型 + 草稿器） | 逐 Token 精确（vs FP32） | 语义工具+参数一致 | 工具名一致 | `camera11` 均值 | 10 工具调用均值 | 峰值 | 平均 `E` | 810-tok 热前缀 TTFT | MMZ 峰值 / 泄漏 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `v5b S8-OFF`（基线） | `10/11` | `10/11` | `11/11` | `15.14 tok/s` | `~15.1 tok/s` | `~15.4 tok/s` | `1.000` | `474.1 ms` | `2,417.5 MB / 0.0` |
+| `v5b S8-PLD`（`r1` 最快） | `9/11` | `9/11` | `11/11` | `18.12 tok/s` | `~18.5 tok/s` | `19.49 tok/s` | `~1.35` | `474.1 ms` | `2,417.5 MB / 0.0` |
+| **`eagle_w4_d3_only`【生产推荐】** | **`8/11`** *(9/11 同 S8-OFF)* | **`10/11`** | **`11/11`** | **`23.58 tok/s`** *(micro `23.40`, af `22.69`)* | **`24.67 tok/s`** | **`29.05 tok/s`** | **`2.418`** | **`503.4 ms`** *(热解 `23.83 tok/s`)* | **`2,496.4 MB / 0.0`** |
+| `eagle_w4_d4_only` | `6/11` | `8/11` | `11/11` | `23.14 tok/s` *(micro `23.02`)* | `24.21 tok/s` | `27.31 tok/s` | `2.507` | `503.8 ms` *(热解 `22.97 tok/s`)* | `2,496.4 MB / 0.0` |
+| `eagle_w4_d4_hybrid`（PLD+EAGLE） | `6/11` | `8/11` | `11/11` | `23.75 tok/s` *(micro `23.59`)* | `24.89 tok/s` | `28.97 tok/s` | `2.472` | `504.4 ms` *(热解 `23.82 tok/s`)* | `2,496.4 MB / 0.0` |
+| `eagle_w4_d3_hybrid`（PLD+EAGLE） | `6/11` | `8/11` | `11/11` | `23.68 tok/s` *(micro `23.40`)* | `24.78 tok/s` | **`29.79 tok/s`** | `2.356` | `503.3 ms` *(热解 `23.58 tok/s`)* | `2,496.4 MB / 0.0` |
+| `eagle_hyb_d4_only`（W8attn/W4mlp） | `6/11` | `8/11` | `11/11` | `23.62 tok/s` *(micro `23.34`)* | `24.77 tok/s` | `29.36 tok/s` | `2.581` | — | `2,503.2 MB / 0.0` |
+
+- **为何推荐 `eagle_w4_d3_only`**：较 `S8-OFF` 提速 **+55.7%**（较 `S8-PLD` **+30.1%**），同时与 `S8-OFF` 保持同等 **`10/11` 语义工具+参数精确率**（`9/11` 逐 Token 完全一致，仅有的 2 处差异均为 FP32 半 ULP 级平票：`case 5 pos 7` 间隔 `0.0156`，`case 9 pos 11` 间隔 `0.0625` 且 `camera_focus(action=near, step=1)` 语义 100% 相同）。双 KV 池 810-tok 热前缀缓存仅增 **`+29.3 ms`**（`474.1 → 503.4 ms`）。
+- *（`[OFFLINE-SIM]` 离线参照：M5 Max Oracle 预测 `W4 d3_adapt = 24.44 tok/s`、`d4_adapt = 24.49 tok/s`，与实板高度吻合。）*
+
+### 4.2 1K→4K 跨页多轮 EAGLE-W4 实测（16K 双池常驻，`[REAL-board]`）
+
+同时加载 16 页（16K）24L 主 KV 池与 16 页 1L EAGLE KV 池（**`MMZ 峰值 2,621.4 MB`**、**`MMZ delta = +0.000 MB`**、全部跨页 `eagle_synced = True`），纯 EAGLE 模式（`eagle_only`，`pld = 0`，`max_depth = 3`）实测：
+
+| 轮次 | 上下文长度 | 主池 / EAGLE 页数 | 纯 EAGLE-W4 (`pld=0`) 解码 | 对比同深度 `v5b S8-OFF` | 加速比 |
+|---:|---:|---:|---:|---:|---:|
+| Turn 1 | `822 tok` | `1 / 1` | **`26.62 tok/s`** (`E=2.91`) | `15.37 tok/s` (`837 tok`) | **`1.73×`** |
+| Turn 2 | `1,550 tok` | `2 / 2` | **`23.38 tok/s`** (`E=2.91`) | `14.47 tok/s` (`1,673 tok`) | **`1.62×`** |
+| Turn 3 | `2,279 tok` | `3 / 3` | **`19.10 tok/s`** (`E=2.67`) | `13.67 tok/s` (`2,511 tok`) | **`1.40×`** |
+| Turn 4 | `3,011 tok` | `3 / 3` | **`17.70 tok/s`** (`E=2.46`) | `12.97 tok/s` (`3,349 tok`) | **`1.36×`** |
+| Turn 5 | `3,736 tok` | `4 / 4` | **`17.28 tok/s`** (`E=2.67`) | `12.34 tok/s` (`4,186 tok`) | **`1.40×`** |
+
+预编译且经过实板验真的全套 `.om` 交付包（含未改动的 `v5b` 主模型 + 新增 `LiteLM-M` EAGLE-NPU 套件）与校验和发布在 [`camera-agent-paged-20261212-r2`](https://github.com/GitBubble/pico-minicpm5/releases/tag/camera-agent-paged-20261212-r2)（替代 [`camera-agent-paged-20261212-r1`](https://github.com/GitBubble/pico-minicpm5/releases/tag/camera-agent-paged-20261212-r1)），本地清单与实板证据见 [`release/camera-agent-paged/`](../release/camera-agent-paged/README.zh-CN.md)。

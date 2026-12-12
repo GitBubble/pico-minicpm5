@@ -1,7 +1,8 @@
 {
   "schema": "pico.minicpm5.camera-agent-paged-manifest.v1",
-  "release_tag": "camera-agent-paged-20261212-r1",
-  "created_utc": "2026-12-12T07:29:53Z",
+  "release_tag": "camera-agent-paged-20261212-r2",
+  "supersedes_release_tag": "camera-agent-paged-20261212-r1",
+  "created_utc": "2026-12-12T10:34:36Z",
   "target": {
     "soc": "Hi3403 / SS928V100",
     "reference_board": "Euler Pi 2.0 (EulerPi-A)",
@@ -15,7 +16,14 @@
     "qat_bundle_sha256": "ce05b13fbac6f658d39d35eeecd64a45c2c9d60e207e2d837b6fbb4be3e51ab2",
     "zero_leakage_six_gram_overlaps": 0,
     "raw_checkpoint_included": false,
-    "sdk_libraries_included": false
+    "sdk_libraries_included": false,
+    "eagle_drafter_arch": "eagle_1layer_v1 (Zero-ATC 1-Layer S8 PagedAttention + 30,720-vocab W4-PLUT Draft Head)",
+    "eagle_checkpoint_name": "eagle1l_litelm_m.pt",
+    "eagle_checkpoint_sha256": "34cb0815c50f66869b401b5e5c4c8d4ac1dfe8cb42fa32595438917008b35c55",
+    "eagle_draft_vocab_size": 30720,
+    "eagle_camera11_vocab_coverage_pct": 97.26,
+    "eagle_zero_leakage_six_gram_overlaps": 0,
+    "eagle_banned_camera_terms_hits": 0
   },
   "safety_scope": {
     "camera_dispatch_allowed": false,
@@ -68,6 +76,199 @@
       "mmz_delta_mb": 0.0,
       "turn1_dec_tps": 15.37,
       "turn5_dec_tps": 12.34
+    },
+    "eagle_npu_recommended_config": "eagle_w4_d3_only",
+    "eagle_npu_camera11": {
+      "eagle_w4_d3_only": {
+        "eagle_om": "litelm_eagle_b8_s8_w4.om",
+        "spec_mode": "eagle_only",
+        "max_depth": 3,
+        "free_exact_cases": 8,
+        "semantic_tool_and_params_exact_cases": 10,
+        "tool_name_exact_cases": 11,
+        "bit_exact_vs_v5b_s8_off_cases": 9,
+        "micro_decode_tps": 23.4,
+        "micro_decode_tps_after_first": 22.69,
+        "macro_decode_tps": 23.58,
+        "tool10_mean_decode_tps": 24.67,
+        "peak_decode_tps": 29.05,
+        "micro_e_tok_step": 2.418,
+        "mean_cold_pf_ms": 4657.4,
+        "mean_eagle_pf_ms": 304.3,
+        "warm_prefix": {
+          "shared_prefix_tokens": 810,
+          "mean_warm_ttft_ms": 503.4,
+          "mean_warm_decode_tps": 23.83,
+          "mean_warm_decode_tps_after_first": 23.08,
+          "warm_free_exact_cases": 7,
+          "warm_vs_cold_bit_exact_cases": 8
+        },
+        "mmz_peak_mb": 2496.4375,
+        "mmz_delta_mb": 0.0
+      },
+      "eagle_w4_d4_only": {
+        "eagle_om": "litelm_eagle_b8_s8_w4.om",
+        "spec_mode": "eagle_only",
+        "max_depth": 4,
+        "free_exact_cases": 6,
+        "semantic_tool_and_params_exact_cases": 8,
+        "tool_name_exact_cases": 11,
+        "bit_exact_vs_v5b_s8_off_cases": 7,
+        "micro_decode_tps": 23.02,
+        "micro_decode_tps_after_first": 22.32,
+        "macro_decode_tps": 23.14,
+        "tool10_mean_decode_tps": 24.21,
+        "peak_decode_tps": 27.31,
+        "micro_e_tok_step": 2.507,
+        "mean_cold_pf_ms": 4665.8,
+        "mean_eagle_pf_ms": 304.5,
+        "warm_prefix": {
+          "shared_prefix_tokens": 810,
+          "mean_warm_ttft_ms": 503.8,
+          "mean_warm_decode_tps": 22.97,
+          "mean_warm_decode_tps_after_first": 22.24,
+          "warm_free_exact_cases": 7,
+          "warm_vs_cold_bit_exact_cases": 8
+        },
+        "mmz_peak_mb": 2496.4375,
+        "mmz_delta_mb": 0.0
+      },
+      "eagle_w4_d4_hybrid": {
+        "eagle_om": "litelm_eagle_b8_s8_w4.om",
+        "spec_mode": "eagle_hybrid",
+        "max_depth": 4,
+        "free_exact_cases": 6,
+        "semantic_tool_and_params_exact_cases": 8,
+        "tool_name_exact_cases": 11,
+        "bit_exact_vs_v5b_s8_off_cases": 7,
+        "micro_decode_tps": 23.59,
+        "micro_decode_tps_after_first": 22.87,
+        "macro_decode_tps": 23.75,
+        "tool10_mean_decode_tps": 24.89,
+        "peak_decode_tps": 28.97,
+        "micro_e_tok_step": 2.472,
+        "mean_cold_pf_ms": 4657.1,
+        "mean_eagle_pf_ms": 302.2,
+        "warm_prefix": {
+          "shared_prefix_tokens": 810,
+          "mean_warm_ttft_ms": 504.4,
+          "mean_warm_decode_tps": 23.82,
+          "mean_warm_decode_tps_after_first": 23.09,
+          "warm_free_exact_cases": 7,
+          "warm_vs_cold_bit_exact_cases": 8
+        },
+        "mmz_peak_mb": 2496.4375,
+        "mmz_delta_mb": 0.0
+      },
+      "eagle_w4_d3_hybrid": {
+        "eagle_om": "litelm_eagle_b8_s8_w4.om",
+        "spec_mode": "eagle_hybrid",
+        "max_depth": 3,
+        "free_exact_cases": 6,
+        "semantic_tool_and_params_exact_cases": 8,
+        "tool_name_exact_cases": 11,
+        "bit_exact_vs_v5b_s8_off_cases": 7,
+        "micro_decode_tps": 23.4,
+        "micro_decode_tps_after_first": 22.69,
+        "macro_decode_tps": 23.68,
+        "tool10_mean_decode_tps": 24.78,
+        "peak_decode_tps": 29.79,
+        "micro_e_tok_step": 2.356,
+        "mean_cold_pf_ms": 4664.2,
+        "mean_eagle_pf_ms": 303.9,
+        "warm_prefix": {
+          "shared_prefix_tokens": 810,
+          "mean_warm_ttft_ms": 503.3,
+          "mean_warm_decode_tps": 23.58,
+          "mean_warm_decode_tps_after_first": 22.83,
+          "warm_free_exact_cases": 7,
+          "warm_vs_cold_bit_exact_cases": 8
+        },
+        "mmz_peak_mb": 2496.4375,
+        "mmz_delta_mb": 0.0
+      },
+      "eagle_hyb_d4_only": {
+        "eagle_om": "litelm_eagle_b8_s8_hybrid.om",
+        "spec_mode": "eagle_only",
+        "max_depth": 4,
+        "free_exact_cases": 6,
+        "semantic_tool_and_params_exact_cases": 8,
+        "tool_name_exact_cases": 11,
+        "bit_exact_vs_v5b_s8_off_cases": 7,
+        "micro_decode_tps": 23.34,
+        "micro_decode_tps_after_first": 22.63,
+        "macro_decode_tps": 23.62,
+        "tool10_mean_decode_tps": 24.77,
+        "peak_decode_tps": 29.36,
+        "micro_e_tok_step": 2.581,
+        "mean_cold_pf_ms": 4696.6,
+        "mean_eagle_pf_ms": 343.7,
+        "warm_prefix": null,
+        "mmz_peak_mb": 2503.1875,
+        "mmz_delta_mb": 0.0
+      }
+    },
+    "eagle_npu_1k_to_4k_multiturn_16k_pool": {
+      "max_pool_pages": 16,
+      "mmz_peak_mb": 2621.359375,
+      "mmz_delta_mb": 0.0,
+      "eagle_only_d3_turns": [
+        {
+          "turn": 1,
+          "ctx_len": 822,
+          "pages": 1,
+          "eagle_synced": true,
+          "dec_tps": 26.62,
+          "e_tok_step": 2.91,
+          "eagle_steps": 11,
+          "pld_steps": 0
+        },
+        {
+          "turn": 2,
+          "ctx_len": 1550,
+          "pages": 2,
+          "eagle_synced": true,
+          "dec_tps": 23.38,
+          "e_tok_step": 2.91,
+          "eagle_steps": 11,
+          "pld_steps": 0
+        },
+        {
+          "turn": 3,
+          "ctx_len": 2279,
+          "pages": 3,
+          "eagle_synced": true,
+          "dec_tps": 19.1,
+          "e_tok_step": 2.67,
+          "eagle_steps": 12,
+          "pld_steps": 0
+        },
+        {
+          "turn": 4,
+          "ctx_len": 3011,
+          "pages": 3,
+          "eagle_synced": true,
+          "dec_tps": 17.7,
+          "e_tok_step": 2.46,
+          "eagle_steps": 13,
+          "pld_steps": 0
+        },
+        {
+          "turn": 5,
+          "ctx_len": 3736,
+          "pages": 4,
+          "eagle_synced": true,
+          "dec_tps": 17.28,
+          "e_tok_step": 2.67,
+          "eagle_steps": 12,
+          "pld_steps": 0
+        }
+      ]
+    },
+    "offline_sim_reference_only": {
+      "note": "Offline M5 Max PyTorch Oracle reference (real silicon timings); all production claims use [REAL-board] fields above.",
+      "w4_eagle_s8kv__w4_30k_d3_adapt_1k_tps": 24.44,
+      "w4_eagle_s8kv__w4_30k_d4_adapt_1k_tps": 24.49
     }
   },
   "assets": [
@@ -126,10 +327,40 @@
       "sha256": "01d87151c8d8c80918368b49dfa80f4366b0697fec5a00a9dce5a175b8919af7"
     },
     {
+      "name": "litelm_eagle_b8_s8_w4.om",
+      "role": "eagle-1layer-drafter-w4-plut-recommended",
+      "bytes": 18526732,
+      "sha256": "9235b6ce430513bd80b97de70e25cf804624035a74a4c4c69a58e4d87a050a70"
+    },
+    {
+      "name": "litelm_eagle_b8_s8_hybrid.om",
+      "role": "eagle-1layer-drafter-hybrid-w8attn-w4mlp",
+      "bytes": 25604620,
+      "sha256": "d99aee76c6a1cb660da4329f462ecfe62e4aad9337203f999f8aad8b4c6cab9a"
+    },
+    {
+      "name": "litelm_eagle_b8_s8_w8.om",
+      "role": "eagle-1layer-drafter-w8",
+      "bytes": 36221452,
+      "sha256": "1f21bbee92359ef660f1a5eb0971ca899f22f8a666f9e278627d765bcc00a629"
+    },
+    {
+      "name": "litelm_head_draft_30k_w4.om",
+      "role": "eagle-draft-lm-head-30k-w4-plut",
+      "bytes": 24115858,
+      "sha256": "10b82e67a395089762f14de92acd74b42f2e0edaeb9baa05205f036d4bf2e580"
+    },
+    {
+      "name": "litelm_draft_vocab_ids_30720.bin",
+      "role": "eagle-draft-vocab-30720-u32-lut",
+      "bytes": 122880,
+      "sha256": "d7eec322f89594d8c1d34f8dc01aab7fd9645d3e0cccd984320530152c2e3193"
+    },
+    {
       "name": "camera-agent-paged-evidence.tar.gz",
       "role": "board-verification-evidence",
-      "bytes": 16815,
-      "sha256": "3f308cb655795c3d0c9af3a2ac590f1a079fd4cfc3a1afb6e58c57f6f57e2e6d"
+      "bytes": 11252,
+      "sha256": "0533f05c1e9a9246b3d50ece0a3c312ea2a6f8c17c3c3147f927b707a990d322"
     }
   ],
   "evidence_files": [
@@ -137,6 +368,10 @@
     "board_v5b_camera11_s8_cosine.json",
     "board_v5b_camera11_fp16_report.json",
     "board_v5b_camera11_fp16_cosine.json",
-    "litelm_m_final_board_summary.json"
+    "litelm_m_final_board_summary.json",
+    "board_v5b_eagle_camera11_report.json",
+    "board_v5b_eagle_4k_multiturn.json",
+    "litelm_eagle_compile_manifest.json",
+    "litelm_eagle_final_summary.json"
   ]
 }

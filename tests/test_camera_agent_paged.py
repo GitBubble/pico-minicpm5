@@ -19,11 +19,15 @@ def test_camera_agent_paged_manifest_checksums_and_hygiene() -> None:
     rel_dir = PROJECT / "release" / "camera-agent-paged"
     manifest = json.loads((rel_dir / "camera-agent-paged-manifest.v1.json").read_text(encoding="utf-8"))
     assert manifest["schema"] == "pico.minicpm5.camera-agent-paged-manifest.v1"
-    assert manifest["release_tag"] == "camera-agent-paged-20261212-r1"
+    assert manifest["release_tag"] == "camera-agent-paged-20261212-r2"
+    assert manifest["supersedes_release_tag"] == "camera-agent-paged-20261212-r1"
     assert manifest["safety_scope"]["camera_dispatch_allowed"] is False
     assert manifest["model_provenance"]["raw_checkpoint_included"] is False
     assert manifest["model_provenance"]["sdk_libraries_included"] is False
     assert manifest["model_provenance"]["zero_leakage_six_gram_overlaps"] == 0
+    assert manifest["model_provenance"]["eagle_zero_leakage_six_gram_overlaps"] == 0
+    assert manifest["model_provenance"]["eagle_banned_camera_terms_hits"] == 0
+    assert manifest["model_provenance"]["eagle_draft_vocab_size"] == 30720
 
     s8 = manifest["real_board_results"]["native_s8"]
     assert s8["forced_top1"] == 364
@@ -33,13 +37,27 @@ def test_camera_agent_paged_manifest_checksums_and_hygiene() -> None:
     assert s8["min_cos"] > 0.99
     assert s8["mmz_delta_mb"] == 0.0
 
+    rec_tag = manifest["real_board_results"]["eagle_npu_recommended_config"]
+    eg = manifest["real_board_results"]["eagle_npu_camera11"][rec_tag]
+    assert eg["macro_decode_tps"] >= 23.0
+    assert eg["semantic_tool_and_params_exact_cases"] == 10
+    assert eg["tool_name_exact_cases"] == 11
+    assert eg["mmz_delta_mb"] == 0.0
+    assert eg["warm_prefix"]["mean_warm_ttft_ms"] < 550.0
+
+    mt = manifest["real_board_results"]["eagle_npu_1k_to_4k_multiturn_16k_pool"]
+    assert mt["max_pool_pages"] == 16
+    assert mt["mmz_delta_mb"] == 0.0
+    assert len(mt["eagle_only_d3_turns"]) == 5
+    assert all(t["eagle_synced"] is True and t["pld_steps"] == 0 for t in mt["eagle_only_d3_turns"])
+
     sums_lines = [
         line.strip().split()
         for line in (rel_dir / "SHA256SUMS.camera-agent-paged").read_text(encoding="utf-8").splitlines()
         if line.strip()
     ]
     sums_map = {name: digest for digest, name in sums_lines}
-    assert len(sums_map) == len(manifest["assets"])
+    assert len(sums_map) == len(manifest["assets"]) == 15
     for asset in manifest["assets"]:
         assert sums_map[asset["name"]] == asset["sha256"]
         assert asset["bytes"] > 0

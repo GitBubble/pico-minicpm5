@@ -4,20 +4,30 @@
 
 ## Unreleased
 
-### 摄像头 Agent（`LiteLM-M`）零 ATC 1K–16K PagedAttention 与硬件精确 QAT（`camera-agent-paged-20261212-r1`）
+### 摄像头 Agent（`LiteLM-M`）零 ATC 1K–16K PagedAttention + QAT + 1-Layer EAGLE-NPU（`camera-agent-paged-20261212-r2`）
 
-- 新增 `experimental/zero_atc_compiler/repack_litelm_m.py`（零 ATC 直写 W8/QAT
-  重打包编译器：含 121 处 DPICO 硅片截断安全解锁、真零偏置 `1/256` 高精度 LM-Head、
-  以及正交复合的逐通道 `kv_eq_k/v` 与逐层 `alpha_k/v` 跨 `prefill/decode` 对齐）
-  与全 130,560 词表余弦评分器 `score_board_logits.py`。
+- 在完整保留 `r1` 冠军主模型 `v5b`（9 个文件逐字节不变）基础上，新增 `LiteLM-M` 专属
+  零 ATC **1-Layer EAGLE-NPU + 30,720 精简词表 W4-PLUT 树草稿套件**
+  （`litelm_eagle_b8_s8_{w4,hybrid,w8}.om`、`litelm_head_draft_30k_w4.om`、
+  `litelm_draft_vocab_ids_30720.bin`），严格零泄漏训练（对 `camera11` 6-gram 重叠
+  `0`、摄像头禁用词 `0`，未见 `camera11` 词表覆盖率 `97.26%`）。
 - Euler Pi 2.0（`SS928V100_SDK_V2.0.2.2`，释放后 `MMZ delta = +0.000 MB`，证据见
-  `release/camera-agent-paged/`）实板实测：统一 1K–16K `Native-S8` 冠军 `v5b` 达成
-  **`364 / 365`（`99.73%`）** Gate v3 forced Top-1（**`10 / 11`** 自由生成逐 Token
-  精确对齐、**`11 / 11`** 工具名全对）、全词表余弦 **`min = 0.99351 / mean = 0.99833`**、
-  冷预填 `prefill_b32` **`3,890.8 ms`**（较历史 ATC `74.5 s` 提速 `19.1×`）、810-tok
-  共享热前缀 TTFT **`474.1 ms`**（提速 `157×`，`11/11` 一致）、解码 **`15.14 / 18.12 tok/s`**
-  （`S8-OFF` / `S8-PLD`），并完成 16K 池 5 轮 4K 跨页（`4,186` tok）零漂移零泄漏验真。
-- 新增：[docs/CAMERA_AGENT_ZERO_ATC_QAT.zh-CN.md](docs/CAMERA_AGENT_ZERO_ATC_QAT.zh-CN.md)
+  `release/camera-agent-paged/`）实板实测：
+  - 推荐配置 `eagle_w4_d3_only`（仅增 `40.79 MiB` 磁盘 / `+78.9 MB` MMZ）达成
+    `camera11` **`23.58 tok/s`** 均值（micro `23.40`；**10 工具调用均值 `24.67 tok/s`**；
+    峰值 **`29.05 tok/s`**，`eagle_w4_d3_hybrid` 峰值 **`29.79 tok/s`**），较 `S8-OFF`
+    （`15.14`）提速 **+55.7%**，较 `S8-PLD`（`18.12`）提速 **+30.1%**，并保持
+    **`10 / 11`** 语义工具+参数一致（`11 / 11` 工具名全对、`9 / 11` 逐 Token 同 `S8-OFF`）。
+  - 810-tok 共享热前缀双池缓存 TTFT 仅 **`503.4 ms`**（仅比纯主模型 `474.1 ms` 增
+    `+29.3 ms`，较历史 ATC 提速 `148×`），热前缀解码 **`23.83 tok/s`**。
+  - 16K 双池常驻 1K→4K 跨页多轮（`MMZ 峰值 2,621.4 MB`，`delta = +0.000 MB`）：
+    纯 EAGLE-W4（`pld = 0`）实板 **`26.62 → 23.38 → 19.10 → 17.70 → 17.28 tok/s`**
+    （较 `S8-OFF` 提速 `1.36×–1.73×`）。
+- 完整保留 `r1` 主模型与编译器能力：`repack_litelm_m.py`（121 处截断解锁 + 真零偏置
+  `1/256` Head + 正交 `kv_eq_k/v` / `alpha_k/v`）、`score_board_logits.py` 与 `v5b`
+  `364/365 (99.73%)`、`10/11` Free-Gen 精确对齐、`min_cos = 0.99351 / mean = 0.99833`
+  实板指标。
+- 更新：[docs/CAMERA_AGENT_ZERO_ATC_QAT.zh-CN.md](docs/CAMERA_AGENT_ZERO_ATC_QAT.zh-CN.md)
   与 [release/camera-agent-paged/README.zh-CN.md](release/camera-agent-paged/README.zh-CN.md)。
 
 ### 零 ATC Native-S8 PagedAttention、B32 预填充与 1-Layer EAGLE-NPU

@@ -411,6 +411,16 @@ class PagedKVPoolS8(PagedKVPool):
                 f"Refusing to copy {valid_slots} slots from unsealed page pid={src_pid} "
                 f"with only {src_pg.token_count} initialized slots!"
             )
+        if (
+            self._c_lib is not None
+            and hasattr(self._c_lib, "fast_copy_kv_24l")
+            and self.k_pool.addr
+            and self.v_pool.addr
+        ):
+            self._c_lib.fast_copy_kv_24l(self.k_pool.addr, self.v_pool.addr, src_pid, dst_pid, valid_slots)
+            self.pages[dst_pid].token_count = max(self.pages[dst_pid].token_count, valid_slots)
+            self.pages[dst_pid].last_used_seq = self._tick()
+            return
         k_src = K_POOL_HDR_BYTES + src_pid * PAGE_STRIDE_24_S8
         k_dst = K_POOL_HDR_BYTES + dst_pid * PAGE_STRIDE_24_S8
         v_src = src_pid * PAGE_STRIDE_24_S8
@@ -425,6 +435,8 @@ class PagedKVPoolS8(PagedKVPool):
                 off = c * CH_STRIDE_BYTES_S8
                 self.k_pool.mv[k_dst + off : k_dst + off + row_n] = self.k_pool.mv[k_src + off : k_src + off + row_n]
                 self.v_pool.mv[v_dst + off : v_dst + off + row_n] = self.v_pool.mv[v_src + off : v_src + off + row_n]
+        self.pages[dst_pid].token_count = max(self.pages[dst_pid].token_count, valid_slots)
+        self.pages[dst_pid].last_used_seq = self._tick()
 
     def scatter_token_kv_s8(self, pid: int, slot: int, k_cur_s8: bytes | memoryview, v_cur_s8: bytes | memoryview):
         """Zero-conversion Native-S8 scatter for 1 token (6,144 B = [48, 128] S8)."""
@@ -451,6 +463,8 @@ class PagedKVPoolS8(PagedKVPool):
         v_chunk_s8_mv: memoryview,
         stride_toks: int,
         accept_toks: Optional[int] = None,
+        k_src_addr: int = 0,
+        v_src_addr: int = 0,
     ):
         """Zero-conversion Native-S8 scatter for batched [48, stride_toks, 128] S8 outputs.
 
@@ -461,6 +475,21 @@ class PagedKVPoolS8(PagedKVPool):
         n_copy = stride_toks if accept_toks is None else accept_toks
         assert 1 <= n_copy <= stride_toks
         assert 0 <= start_slot and start_slot + n_copy <= PAGE_SLOTS
+        if (
+            self._c_lib is not None
+            and hasattr(self._c_lib, "fast_scatter_kv_24l_chunk")
+            and k_src_addr
+            and v_src_addr
+            and self.k_pool.addr
+            and self.v_pool.addr
+        ):
+            self._c_lib.fast_scatter_kv_24l_chunk(
+                self.k_pool.addr, self.v_pool.addr, k_src_addr, v_src_addr,
+                pid, start_slot, stride_toks, n_copy,
+            )
+            self.pages[pid].token_count = max(self.pages[pid].token_count, start_slot + n_copy)
+            self.pages[pid].last_used_seq = self._tick()
+            return
         k_mv_dst = self.k_pool.mv
         v_mv_dst = self.v_pool.mv
         k_base = K_POOL_HDR_BYTES + pid * PAGE_STRIDE_24_S8 + start_slot * SLOT_BYTES_S8
@@ -571,6 +600,43 @@ class EaglePagedKVPoolS8(PagedKVPool):
         self._use_clock: int = 0
         self._last_ctrl_key: Optional[Tuple[int, ...]] = None
         self._c_lib = get_fast_spec()
+
+    def copy_page_kv(self, src_pid: int, dst_pid: int, valid_slots: int = PAGE_SLOTS):
+        """Copy `valid_slots` of 1-layer S8 KV from `src_pid` to `dst_pid` (C burst copy or Python fallback)."""
+        if valid_slots <= 0:
+            return
+        src_pg = self.pages[src_pid]
+        if valid_slots > src_pg.token_count and not src_pg.sealed:
+            raise ValueError(
+                f"Refusing to copy {valid_slots} slots from unsealed 1L EAGLE page pid={src_pid} "
+                f"with only {src_pg.token_count} initialized slots!"
+            )
+        if (
+            self._c_lib is not None
+            and hasattr(self._c_lib, "fast_copy_kv_1l")
+            and self.k_pool.addr
+            and self.v_pool.addr
+        ):
+            self._c_lib.fast_copy_kv_1l(self.k_pool.addr, self.v_pool.addr, src_pid, dst_pid, valid_slots)
+            self.pages[dst_pid].token_count = max(self.pages[dst_pid].token_count, valid_slots)
+            self.pages[dst_pid].last_used_seq = self._tick()
+            return
+        k_src = K_POOL_HDR_BYTES + src_pid * PAGE_STRIDE_1L_S8
+        k_dst = K_POOL_HDR_BYTES + dst_pid * PAGE_STRIDE_1L_S8
+        v_src = src_pid * PAGE_STRIDE_1L_S8
+        v_dst = dst_pid * PAGE_STRIDE_1L_S8
+        if valid_slots == PAGE_SLOTS:
+            n = LAYER_KV_BYTES_S8
+            self.k_pool.mv[k_dst : k_dst + n] = self.k_pool.mv[k_src : k_src + n]
+            self.v_pool.mv[v_dst : v_dst + n] = self.v_pool.mv[v_src : v_src + n]
+        else:
+            row_n = valid_slots * SLOT_BYTES_S8
+            for kh in range(KV_HEADS):
+                off = kh * CH_STRIDE_BYTES_S8
+                self.k_pool.mv[k_dst + off : k_dst + off + row_n] = self.k_pool.mv[k_src + off : k_src + off + row_n]
+                self.v_pool.mv[v_dst + off : v_dst + off + row_n] = self.v_pool.mv[v_src + off : v_src + off + row_n]
+        self.pages[dst_pid].token_count = max(self.pages[dst_pid].token_count, valid_slots)
+        self.pages[dst_pid].last_used_seq = self._tick()
 
     def scatter_chunk_kv_s8(
         self,

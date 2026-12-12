@@ -378,3 +378,100 @@ void fast_scatter_kv_24l_tree(
         }
     }
 }
+
+/* Stack-staged 4 KiB DDR4 burst copy between two uncached MMZ regions (eliminates row-buffer thrashing). */
+static inline void copy_mmz_staged(uint8_t *dst, const uint8_t *src, uint32_t n_bytes) {
+    uint8_t buf[4096] __attribute__((aligned(16)));
+    uint32_t off = 0u;
+    while (off < n_bytes) {
+        uint32_t chunk = n_bytes - off;
+        if (chunk > 4096u) chunk = 4096u;
+        copy_u64_aligned(buf, src + off, chunk);
+        copy_u64_aligned(dst + off, buf, chunk);
+        off += chunk;
+    }
+}
+
+/* 8. Fast 24-layer contiguous S8 KV chunk scatter ([48, stride_toks, 128] S8 -> PagedKVPoolS8). */
+void fast_scatter_kv_24l_chunk(
+    uint8_t       *k_pool,
+    uint8_t       *v_pool,
+    const uint8_t *k_src,
+    const uint8_t *v_src,
+    uint32_t       pid,
+    uint32_t       start_slot,
+    uint32_t       stride_toks,
+    uint32_t       accept_toks
+) {
+    const uint32_t K_HDR = 8192u;
+    const uint32_t PAGE_STRIDE_24 = 6287360u;
+    const uint32_t CH_STRIDE = 1023u * 128u;
+    uint32_t copy_bytes = accept_toks * 128u;
+    uint32_t src_stride = stride_toks * 128u;
+    uint32_t k_base = K_HDR + pid * PAGE_STRIDE_24 + start_slot * 128u;
+    uint32_t v_base = pid * PAGE_STRIDE_24 + start_slot * 128u;
+    for (uint32_t c = 0; c < 48u; ++c) {
+        copy_mmz_staged(k_pool + k_base + c * CH_STRIDE, k_src + c * src_stride, copy_bytes);
+        copy_mmz_staged(v_pool + v_base + c * CH_STRIDE, v_src + c * src_stride, copy_bytes);
+    }
+}
+
+/* 9. Fast 24-layer S8 KV page-to-page copy for static warm prefix cloning (src_pid -> dst_pid). */
+void fast_copy_kv_24l(
+    uint8_t  *k_pool,
+    uint8_t  *v_pool,
+    uint32_t  src_pid,
+    uint32_t  dst_pid,
+    uint32_t  valid_slots
+) {
+    if (valid_slots == 0u) return;
+    const uint32_t K_HDR = 8192u;
+    const uint32_t PAGE_STRIDE_24 = 6287360u;
+    const uint32_t CH_STRIDE = 1023u * 128u;
+    uint32_t k_src = K_HDR + src_pid * PAGE_STRIDE_24;
+    uint32_t k_dst = K_HDR + dst_pid * PAGE_STRIDE_24;
+    uint32_t v_src = src_pid * PAGE_STRIDE_24;
+    uint32_t v_dst = dst_pid * PAGE_STRIDE_24;
+    if (valid_slots >= 1023u) {
+        uint32_t total = 48u * CH_STRIDE;
+        copy_mmz_staged(k_pool + k_dst, k_pool + k_src, total);
+        copy_mmz_staged(v_pool + v_dst, v_pool + v_src, total);
+        return;
+    }
+    uint32_t row_bytes = valid_slots * 128u;
+    for (uint32_t c = 0; c < 48u; ++c) {
+        uint32_t off = c * CH_STRIDE;
+        copy_mmz_staged(k_pool + k_dst + off, k_pool + k_src + off, row_bytes);
+        copy_mmz_staged(v_pool + v_dst + off, v_pool + v_src + off, row_bytes);
+    }
+}
+
+/* 10. Fast 1-layer EAGLE S8 KV page-to-page copy for static warm prefix cloning (src_pid -> dst_pid). */
+void fast_copy_kv_1l(
+    uint8_t  *k_pool,
+    uint8_t  *v_pool,
+    uint32_t  src_pid,
+    uint32_t  dst_pid,
+    uint32_t  valid_slots
+) {
+    if (valid_slots == 0u) return;
+    const uint32_t K_HDR = 8192u;
+    const uint32_t PAGE_STRIDE_1L = 262144u;
+    const uint32_t CH_STRIDE = 1023u * 128u;
+    uint32_t k_src = K_HDR + src_pid * PAGE_STRIDE_1L;
+    uint32_t k_dst = K_HDR + dst_pid * PAGE_STRIDE_1L;
+    uint32_t v_src = src_pid * PAGE_STRIDE_1L;
+    uint32_t v_dst = dst_pid * PAGE_STRIDE_1L;
+    if (valid_slots >= 1023u) {
+        uint32_t total = 2u * CH_STRIDE;
+        copy_mmz_staged(k_pool + k_dst, k_pool + k_src, total);
+        copy_mmz_staged(v_pool + v_dst, v_pool + v_src, total);
+        return;
+    }
+    uint32_t row_bytes = valid_slots * 128u;
+    for (uint32_t kh = 0; kh < 2u; ++kh) {
+        uint32_t off = kh * CH_STRIDE;
+        copy_mmz_staged(k_pool + k_dst + off, k_pool + k_src + off, row_bytes);
+        copy_mmz_staged(v_pool + v_dst + off, v_pool + v_src + off, row_bytes);
+    }
+}

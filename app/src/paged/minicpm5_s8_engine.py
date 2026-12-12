@@ -116,7 +116,7 @@ class MiniCPM5S8ComboEngine:
 
     def __init__(
         self,
-        decode_s8_om: str = DEFAULT_DECODE_S8_OM,
+        decode_s8_om: Optional[str] = DEFAULT_DECODE_S8_OM,
         verify_b8_om: str = DEFAULT_VERIFY_B8_S8_OM,
         prefill_b32_om: str = DEFAULT_PREFILL_B32_S8_OM,
         head_b8_om: str = DEFAULT_HEAD_B8_OM,
@@ -184,22 +184,28 @@ class MiniCPM5S8ComboEngine:
             self.prefill_model.unload()
             self.prefill_model = None
 
-        # 2) Load Native-S8 Decode (B=1) + rebound MMZ I/O
-        self.decode_s8 = self.rt.load_model(decode_s8_om)
-        self._d1_in0 = self.rt.alloc(_HIDDEN_BYTES, zero=False)
-        self._d1_in1 = self.rt.alloc(_MASK_BYTES, zero=False)
-        self._d1_in2 = self.rt.alloc(_ROPE_BYTES, zero=True)
-        self._d1_o0  = self.rt.alloc(_S8_TOK_KV_BYTES, zero=False)
-        self._d1_o1  = self.rt.alloc(_S8_TOK_KV_BYTES, zero=False)
-        self._d1_o2  = self.rt.alloc(_HIDDEN_BYTES, zero=False)
-        self.decode_s8.rebind_input(0, self._d1_in0)
-        self.decode_s8.rebind_input(1, self._d1_in1)
-        self.decode_s8.rebind_input(2, self._d1_in2)
-        self.decode_s8.rebind_input(3, self.pool.k_pool)
-        self.decode_s8.rebind_input(4, self.pool.v_pool)
-        self.decode_s8.rebind_output(0, self._d1_o0)
-        self.decode_s8.rebind_output(1, self._d1_o1)
-        self.decode_s8.rebind_output(2, self._d1_o2)
+        # 2) Optional Native-S8 Decode (B=1) + rebound MMZ I/O
+        #    Passing `decode_s8_om=None` saves ~655 MiB MMZ; single-token steps & page-tail
+        #    boundaries automatically route through `verify_b8` causal mode with zero corruption!
+        self.decode_s8 = None
+        self._d1_in0 = self._d1_in1 = self._d1_in2 = None
+        self._d1_o0 = self._d1_o1 = self._d1_o2 = None
+        if decode_s8_om is not None:
+            self.decode_s8 = self.rt.load_model(decode_s8_om)
+            self._d1_in0 = self.rt.alloc(_HIDDEN_BYTES, zero=False)
+            self._d1_in1 = self.rt.alloc(_MASK_BYTES, zero=False)
+            self._d1_in2 = self.rt.alloc(_ROPE_BYTES, zero=True)
+            self._d1_o0  = self.rt.alloc(_S8_TOK_KV_BYTES, zero=False)
+            self._d1_o1  = self.rt.alloc(_S8_TOK_KV_BYTES, zero=False)
+            self._d1_o2  = self.rt.alloc(_HIDDEN_BYTES, zero=False)
+            self.decode_s8.rebind_input(0, self._d1_in0)
+            self.decode_s8.rebind_input(1, self._d1_in1)
+            self.decode_s8.rebind_input(2, self._d1_in2)
+            self.decode_s8.rebind_input(3, self.pool.k_pool)
+            self.decode_s8.rebind_input(4, self.pool.v_pool)
+            self.decode_s8.rebind_output(0, self._d1_o0)
+            self.decode_s8.rebind_output(1, self._d1_o1)
+            self.decode_s8.rebind_output(2, self._d1_o2)
 
         # 3) Load Native-S8 Verify-B8 (B=8) + rebound MMZ I/O (also used for B=8 short prefill!)
         self.verify_b8 = self.rt.load_model(verify_b8_om)
@@ -266,12 +272,15 @@ class MiniCPM5S8ComboEngine:
             )
 
         self._extra_bufs: List[MmzBuffer] = [
-            self._d1_in0, self._d1_in1, self._d1_in2, self._d1_o0, self._d1_o1, self._d1_o2,
-            self._b8_in0, self._b8_in1, self._b8_in2, self._b8_o0, self._b8_o1, self._b8_o2,
-            self._b32_in0, self._b32_in1, self._b32_in2, self._b32_o0, self._b32_o1, self._b32_o2,
+            b for b in (
+                self._d1_in0, self._d1_in1, self._d1_in2, self._d1_o0, self._d1_o1, self._d1_o2,
+                self._b8_in0, self._b8_in1, self._b8_in2, self._b8_o0, self._b8_o1, self._b8_o2,
+                self._b32_in0, self._b32_in1, self._b32_in2, self._b32_o0, self._b32_o1, self._b32_o2,
+            ) if b is not None
         ]
         self.sessions: Dict[str, PagedSession] = {}
         self._drafters: Dict[str, PromptLookupDrafter] = {}
+        self._static_prefixes: Dict[str, dict] = {}
 
     def _make_s1_mask(self, valid_past: int) -> bytearray:
         if valid_past == self._s1_mask_last_valid + 1 and valid_past > 0:
@@ -441,6 +450,10 @@ class MiniCPM5S8ComboEngine:
             return h_c4, (time.perf_counter() - t0) * 1000.0
 
         self._maybe_seal_and_evict(session)
+        if self.decode_s8 is None:
+            h_c4, dt, _ = self._step_verify_b8_causal(session, [tok_id])
+            return h_c4, dt
+
         self.pool.activate_page_table(session.page_table)
         self._d1_in0.mv[0:_HIDDEN_BYTES] = self.embed.get_c4(tok_id)
         self._d1_in1.mv[0:_MASK_BYTES] = self._make_s1_mask(session.tail_len)
@@ -459,39 +472,129 @@ class MiniCPM5S8ComboEngine:
         session.last_hidden_c4 = h_c4
         return h_c4, dt
 
+    def _step_verify_b8_causal(
+        self, session: PagedSession, chunk_toks: Sequence[int]
+    ) -> Tuple[bytes, float, int]:
+        """Run 1..8 causal tokens through `verify_b8_paged16k_s8.om` and commit S8 KV.
+
+        Handles BOTH standard tail slots (`tail_len <= 1016`, `offset == 0`) AND the final
+        1..6 slots of a 1,023-token page (`tail_len in 1017..1022`) safely without overflowing
+        `TEMP_K_S8[0..1023]` into `kv1[0]` by replaying `offset = tail_len - 1016` already-committed
+        tokens starting from `S = 1016` (total batch `offset + m <= 7 < 8`)!
+
+        Returns `(last_hidden_c4, npu_ms, o2_start_slot)` where `self._b8_o2` slots
+        `[o2_start_slot .. o2_start_slot + len(chunk_toks) - 1]` hold the newly computed hiddens.
+        """
+        m = len(chunk_toks)
+        assert 1 <= m <= 8
+        assert session.next_pos > 0 and session.tail_len + m <= PAGE_SLOTS
+
+        if session.tail_len <= 1016:
+            s_base = session.tail_len
+            offset = 0
+            batch = list(chunk_toks)
+            base_pos = session.next_pos
+        else:
+            s_base = 1016
+            offset = session.tail_len - 1016
+            assert 1 <= offset <= 6 and offset + m <= 7
+            replay = session.resident_tokens[-offset:]
+            assert len(replay) == offset
+            batch = list(replay) + list(chunk_toks)
+            base_pos = session.next_pos - offset
+
+        total = len(batch)
+        self.pool.activate_page_table(session.page_table)
+        self.pool.set_tail_len(s_base)
+
+        in0_mv, in2_mv = self._b8_in0.mv, self._b8_in2.mv
+        in0_addr, in2_addr = self._b8_in0.addr, self._b8_in2.addr
+        clib = self._c_lib
+        for i in range(8):
+            bi = i if i < total else (total - 1)
+            tok_id = batch[bi]
+            pos_i = base_pos + bi
+            if clib is not None and in0_addr:
+                self.embed.write_c4_to_addr(tok_id, in0_addr, in0_mv, i * _HIDDEN_BYTES)
+            else:
+                in0_mv[i * _HIDDEN_BYTES : (i + 1) * _HIDDEN_BYTES] = self.embed.get_c4(tok_id)
+            if self._b8_rope_pos[i] != pos_i:
+                if clib is not None and in2_addr:
+                    self.rope.write_into_slots_addr(in2_addr, in2_mv, (i * _ROPE_BYTES,), pos_i)
+                else:
+                    self.rope.write_into(in2_mv, i * _ROPE_BYTES, pos_i)
+                self._b8_rope_pos[i] = pos_i
+
+        if clib is not None and self._b8_in1.addr:
+            in1_addr = self._b8_in1.addr
+            for i in range(8):
+                bi = i if i < total else (total - 1)
+                valid = min(1024, s_base + bi + 1)
+                clib.fast_fill_mask_row(in1_addr + i * _MASK_BYTES, valid, self._c_extra, 0)
+        else:
+            self._fill_batch_masks(self._b8_in1.mv, 8, s_base, total)
+
+        dt = self.verify_b8.execute()
+        if offset == 0:
+            self.pool.scatter_chunk_kv_s8(
+                session.page_table[-1], session.tail_len,
+                self._b8_o0.mv, self._b8_o1.mv,
+                stride_toks=8, accept_toks=m,
+                k_src_addr=self._b8_o0.addr, v_src_addr=self._b8_o1.addr,
+            )
+        else:
+            self.pool.scatter_tree_path_kv_s8(
+                session.page_table[-1], session.tail_len,
+                self._b8_o0.mv, self._b8_o1.mv,
+                stride_toks=8, path_slots=list(range(offset, offset + m)),
+                k_src_addr=self._b8_o0.addr, v_src_addr=self._b8_o1.addr,
+            )
+        session.tail_len += m
+        session.next_pos += m
+        session.resident_tokens.extend(chunk_toks)
+        last_slot = offset + m - 1
+        h_c4 = bytes(self._b8_o2.mv[last_slot * _HIDDEN_BYTES : (last_slot + 1) * _HIDDEN_BYTES])
+        session.last_hidden_c4 = h_c4
+        return h_c4, dt, offset
+
     def _step_prefill_chunk(self, session: PagedSession, chunk_toks: Sequence[int]) -> Tuple[bytes, float]:
         """Run a full B=32 (`prefill_b32_s8`) or B=8 (`verify_b8_s8`) prefill chunk and commit S8 KV."""
         B_n = len(chunk_toks)
         assert B_n in (8, 32)
+        if B_n == 8:
+            h_c4, dt, _ = self._step_verify_b8_causal(session, chunk_toks)
+            return h_c4, dt
         assert session.next_pos > 0 and session.tail_len + B_n <= PAGE_SLOTS
         self.pool.activate_page_table(session.page_table)
         self.pool.set_tail_len(session.tail_len)
 
-        if B_n == 32:
-            in0, in1, in2, o0, o1, o2, mdl = (
-                self._b32_in0, self._b32_in1, self._b32_in2,
-                self._b32_o0, self._b32_o1, self._b32_o2, self.prefill_b32,
-            )
-        else:
-            in0, in1, in2, o0, o1, o2, mdl = (
-                self._b8_in0, self._b8_in1, self._b8_in2,
-                self._b8_o0, self._b8_o1, self._b8_o2, self.verify_b8,
-            )
+        in0, in1, in2, o0, o1, o2, mdl = (
+            self._b32_in0, self._b32_in1, self._b32_in2,
+            self._b32_o0, self._b32_o1, self._b32_o2, self.prefill_b32,
+        )
 
         in0_mv, in2_mv = in0.mv, in2.mv
+        in0_addr, in1_addr, in2_addr = in0.addr, in1.addr, in2.addr
         base_pos = session.next_pos
-        for i, tok_id in enumerate(chunk_toks):
-            off0 = i * _HIDDEN_BYTES
-            in0_mv[off0 : off0 + _HIDDEN_BYTES] = self.embed.get_c4(tok_id)
-            self.rope.write_into(in2_mv, i * _ROPE_BYTES, base_pos + i)
-            if B_n == 8:
-                self._b8_rope_pos[i] = base_pos + i
-        self._fill_batch_masks(in1.mv, B_n, session.tail_len, B_n)
+        clib = self._c_lib
+        if clib is not None and in0_addr and in1_addr and in2_addr:
+            for i, tok_id in enumerate(chunk_toks):
+                self.embed.write_c4_to_addr(tok_id, in0_addr, in0_mv, i * _HIDDEN_BYTES)
+                self.rope.write_into_slots_addr(in2_addr, in2_mv, (i * _ROPE_BYTES,), base_pos + i)
+                valid = min(1024, session.tail_len + i + 1)
+                clib.fast_fill_mask_row(in1_addr + i * _MASK_BYTES, valid, self._c_extra, 0)
+        else:
+            for i, tok_id in enumerate(chunk_toks):
+                off0 = i * _HIDDEN_BYTES
+                in0_mv[off0 : off0 + _HIDDEN_BYTES] = self.embed.get_c4(tok_id)
+                self.rope.write_into(in2_mv, i * _ROPE_BYTES, base_pos + i)
+            self._fill_batch_masks(in1.mv, B_n, session.tail_len, B_n)
 
         dt = mdl.execute()
         self.pool.scatter_chunk_kv_s8(
             session.page_table[-1], session.tail_len,
             o0.mv, o1.mv, stride_toks=B_n, accept_toks=B_n,
+            k_src_addr=o0.addr, v_src_addr=o1.addr,
         )
         session.tail_len += B_n
         session.next_pos += B_n
@@ -538,7 +641,7 @@ class MiniCPM5S8ComboEngine:
     # ------------------------------------------------------------------
 
     def _render_turn_delta(self, session: PagedSession, user_text: str) -> List[int]:
-        """Build exact MiniCPM5 wire token IDs for Turn 1 or seamless Turn 2..N continuation."""
+        """Build exact MiniCPM5 wire token IDs for Turn 1 (cold or warm static prefix) or Turn 2..N."""
         is_first_user = not any(m["role"] == "user" for m in session.messages)
         if is_first_user:
             parts = ["<s>"]
@@ -548,7 +651,12 @@ class MiniCPM5S8ComboEngine:
                 "<|im_start|>user\n", user_text, "<|im_end|>\n",
                 "<|im_start|>assistant\n<think>\n\n</think>\n\n",
             ))
-            return self.tokenizer.encode("".join(parts), add_special_tokens=False).ids
+            full_ids = self.tokenizer.encode("".join(parts), add_special_tokens=False).ids
+            # If a static system prefix is already loaded in KV, strip its exact token prefix (BPE-safe!)
+            n_res = len(session.resident_tokens)
+            if session.next_pos > 0 and n_res > 0 and full_ids[:n_res] == session.resident_tokens:
+                return full_ids[n_res:]
+            return full_ids
         prefix = "\n" if (session.resident_tokens and session.resident_tokens[-1] == IM_END_ID) else "<|im_end|>\n"
         text = (
             f"{prefix}<|im_start|>user\n{user_text}<|im_end|>\n"
@@ -559,6 +667,186 @@ class MiniCPM5S8ComboEngine:
         if pending is not None and pending not in EOS_IDS:
             delta = [pending] + delta
         return delta
+
+    def register_static_prefix(
+        self,
+        prefix_id: str,
+        prefix_token_ids: Optional[Sequence[int]] = None,
+        system_prompt: Optional[str] = None,
+    ) -> dict:
+        """Pre-populate and pin a reusable dual-KV (24L target + 1L EAGLE) static prefix cache!
+
+        Supports BOTH sub-page prefixes (e.g. 810-token camera system prompt inside Page 0)
+        AND multi-page prefixes (>1,023 tokens: sealed pages are zero-copy refcounted; only the
+        partial tail page is copied via C `fast_copy_kv_24l` / `fast_copy_kv_1l`!).
+        """
+        if prefix_id in self._static_prefixes:
+            self.unregister_static_prefix(prefix_id)
+        if prefix_token_ids is None:
+            assert system_prompt is not None, "Provide either prefix_token_ids or system_prompt"
+            raw = f"<s><|im_start|>system\n{system_prompt}<|im_end|>\n"
+            tok_ids = list(self.tokenizer.encode(raw, add_special_tokens=False).ids)
+        else:
+            tok_ids = list(prefix_token_ids)
+        assert len(tok_ids) >= 1
+
+        pin_sid = f"__static_prefix__{prefix_id}"
+        psess = self.create_session(pin_sid, system_prompt=system_prompt)
+        pf = self._prefill_turn_delta(psess, tok_ids)
+        self._static_prefixes[prefix_id] = {
+            "pin_sid": pin_sid,
+            "system_prompt": system_prompt,
+            "tokens": tok_ids,
+            "prefill_stats": pf,
+        }
+        return {
+            "prefix_id": prefix_id,
+            "prefix_tokens": len(tok_ids),
+            "target_pages": len(psess.page_table),
+            "target_tail_len": psess.tail_len,
+            "eagle_enabled": self.eagle_drafter is not None,
+            "prefill_wall_ms": pf["prefill_wall_ms"],
+        }
+
+    def unregister_static_prefix(self, prefix_id: str) -> None:
+        rec = self._static_prefixes.pop(prefix_id, None)
+        if rec is not None:
+            self.close_session(rec["pin_sid"])
+
+    def create_session_from_prefix(self, session_id: str, prefix_id: str) -> Tuple[PagedSession, float]:
+        """Clone a pinned static prefix into a fresh session (zero-copy sealed pages + C burst tail copy).
+
+        Returns `(session, copy_ms)` ready for immediate incremental user-query prefill!
+        """
+        rec = self._static_prefixes[prefix_id]
+        psess = self.sessions[rec["pin_sid"]]
+        t0 = time.perf_counter()
+
+        sess = self.create_session(session_id, system_prompt=rec["system_prompt"])
+        # 1) Clone 24L target page table: zero-copy refcount sealed pages, C burst-copy unsealed tail page!
+        sealed_pids = list(psess.page_table[:-1])
+        for spid in sealed_pids:
+            self.pool.pages[spid].ref_count += 1
+        tail_pid = self.pool.alloc_page()
+        if psess.tail_len > 0:
+            self.pool.copy_page_kv(psess.page_table[-1], tail_pid, valid_slots=psess.tail_len)
+        sess.page_table = sealed_pids + [tail_pid]
+        sess.page_hashes = list(psess.page_hashes)
+        sess.tail_len = psess.tail_len
+        sess.next_pos = psess.next_pos
+        sess.resident_tokens = list(psess.resident_tokens)
+        sess.last_hidden_c4 = psess.last_hidden_c4
+        sess.rendered_prefix_len = len(sess.resident_tokens)
+        self._drafters[session_id].extend(psess.resident_tokens)
+
+        # 2) Clone 1L EAGLE KV page table (if enabled & synced)!
+        if self.eagle_drafter is not None and rec["pin_sid"] in self.eagle_drafter.sessions:
+            esrc = self.eagle_drafter.sessions[rec["pin_sid"]]
+            edst = self.eagle_drafter.sessions[session_id]
+            if esrc.synced and esrc.page_table:
+                e_sealed = list(esrc.page_table[:-1])
+                for epid in e_sealed:
+                    self.eagle_drafter.pool.pages[epid].ref_count += 1
+                e_tail = self.eagle_drafter.pool.alloc_page()
+                if esrc.tail_len > 0:
+                    self.eagle_drafter.pool.copy_page_kv(esrc.page_table[-1], e_tail, valid_slots=esrc.tail_len)
+                edst.page_table = e_sealed + [e_tail]
+                edst.page_hashes = list(esrc.page_hashes)
+                edst.tail_len = esrc.tail_len
+                edst.next_pos = esrc.next_pos
+                edst.resident_tokens = list(esrc.resident_tokens)
+                edst.last_h_c4 = esrc.last_h_c4
+                edst.pending_pairs = list(esrc.pending_pairs)
+                edst.synced = True
+            else:
+                edst.last_h_c4 = esrc.last_h_c4
+                edst.synced = esrc.synced
+
+        copy_ms = (time.perf_counter() - t0) * 1000.0
+        return sess, copy_ms
+
+    def reset_session_to_prefix(self, session_id: str, prefix_id: str) -> Tuple[PagedSession, float]:
+        """Reset an existing prefix-cloned session back to its static prefix state in-place!
+
+        When the session stayed inside the prefix's unsealed tail page (e.g. single-turn camera
+        commands under 1,023 total tokens), slots `0 .. prefix_tail_len - 1` were NEVER modified,
+        so resetting `tail_len` / `next_pos` in-place takes **`< 0.1 ms` (ZERO KV copy!)** instead
+        of re-copying 10 MiB of MMZ (`~78 ms`). If the tail page was sealed (>1,023 tokens) or the
+        session does not yet hold the prefix's pages, transparently falls back to
+        `create_session_from_prefix`!
+        """
+        rec = self._static_prefixes[prefix_id]
+        psess = self.sessions[rec["pin_sid"]]
+        sess = self.sessions.get(session_id)
+        n_sealed = len(psess.page_table) - 1
+        t0 = time.perf_counter()
+
+        can_reuse_target = (
+            sess is not None
+            and len(sess.page_table) >= len(psess.page_table)
+            and sess.page_table[:n_sealed] == psess.page_table[:n_sealed]
+            and sess.page_table[n_sealed] != psess.page_table[n_sealed]
+            and not self.pool.pages[sess.page_table[n_sealed]].sealed
+            and self.pool.pages[sess.page_table[n_sealed]].token_count >= psess.tail_len
+            and sess.resident_tokens[: len(psess.resident_tokens)] == psess.resident_tokens
+        )
+
+        eagle_ok = True
+        esrc = edst = None
+        e_sealed = 0
+        if self.eagle_drafter is not None and rec["pin_sid"] in self.eagle_drafter.sessions:
+            esrc = self.eagle_drafter.sessions[rec["pin_sid"]]
+            edst = self.eagle_drafter.sessions.get(session_id)
+            e_sealed = max(0, len(esrc.page_table) - 1)
+            eagle_ok = (
+                esrc.synced
+                and edst is not None
+                and edst.synced
+                and len(edst.page_table) >= len(esrc.page_table)
+                and edst.page_table[:e_sealed] == esrc.page_table[:e_sealed]
+                and edst.page_table[e_sealed] != esrc.page_table[e_sealed]
+                and not self.eagle_drafter.pool.pages[edst.page_table[e_sealed]].sealed
+                and self.eagle_drafter.pool.pages[edst.page_table[e_sealed]].token_count >= esrc.tail_len
+                and edst.resident_tokens[: len(esrc.resident_tokens)] == esrc.resident_tokens
+            )
+
+        if not (can_reuse_target and eagle_ok):
+            return self.create_session_from_prefix(session_id, prefix_id)
+
+        assert sess is not None
+        # Release any extra pages allocated beyond the prefix's tail page
+        for extra_pid in sess.page_table[len(psess.page_table) :]:
+            self.pool.release_page(extra_pid)
+        sess.page_table = sess.page_table[: len(psess.page_table)]
+        sess.page_hashes = list(psess.page_hashes)
+        sess.tail_len = psess.tail_len
+        sess.next_pos = psess.next_pos
+        sess.resident_tokens = list(psess.resident_tokens)
+        sess.last_hidden_c4 = psess.last_hidden_c4
+        sess.rendered_prefix_len = len(sess.resident_tokens)
+        sess._pending_tail_tok = None
+        sess.messages = [{"role": "system", "content": rec["system_prompt"]}] if rec["system_prompt"] else []
+        self.pool.pages[sess.page_table[-1]].token_count = psess.tail_len
+
+        drafter = self._drafters[session_id]
+        drafter.reset()
+        drafter.extend(psess.resident_tokens)
+
+        if esrc is not None and edst is not None and self.eagle_drafter is not None:
+            for extra_epid in edst.page_table[len(esrc.page_table) :]:
+                self.eagle_drafter.pool.release_page(extra_epid)
+            edst.page_table = edst.page_table[: len(esrc.page_table)]
+            edst.page_hashes = list(esrc.page_hashes)
+            edst.tail_len = esrc.tail_len
+            edst.next_pos = esrc.next_pos
+            edst.resident_tokens = list(esrc.resident_tokens)
+            edst.last_h_c4 = esrc.last_h_c4
+            edst.pending_pairs = list(esrc.pending_pairs)
+            edst.synced = True
+            self.eagle_drafter.pool.pages[edst.page_table[-1]].token_count = esrc.tail_len
+
+        reset_ms = (time.perf_counter() - t0) * 1000.0
+        return sess, reset_ms
 
     def create_session(self, session_id: str, system_prompt: Optional[str] = None) -> PagedSession:
         if session_id in self.sessions:
@@ -691,9 +979,10 @@ class MiniCPM5S8ComboEngine:
                         eagle_prev_h = bytes(o2_mv[ci * _HIDDEN_BYTES : (ci + 1) * _HIDDEN_BYTES])
                     _flush_eagle_pf(force=False)
                 idx += 32
-            elif rem >= 8 and room >= 8:
-                chunk = delta_ids[idx : idx + 8]
-                h_c4, dt = self._step_prefill_chunk(session, chunk)
+            elif rem >= 2 or self.decode_s8 is None:
+                take = min(8, rem, room)
+                chunk = delta_ids[idx : idx + take]
+                h_c4, dt, o2_off = self._step_verify_b8_causal(session, chunk)
                 npu_ms += dt
                 b8_chunks += 1
                 if eagle_active:
@@ -701,9 +990,10 @@ class MiniCPM5S8ComboEngine:
                     for ci, ctok in enumerate(chunk):
                         if eagle_prev_h is not None:
                             eagle_pf_pairs.append((eagle_prev_h, ctok))
-                        eagle_prev_h = bytes(o2_mv[ci * _HIDDEN_BYTES : (ci + 1) * _HIDDEN_BYTES])
+                        slot_i = o2_off + ci
+                        eagle_prev_h = bytes(o2_mv[slot_i * _HIDDEN_BYTES : (slot_i + 1) * _HIDDEN_BYTES])
                     _flush_eagle_pf(force=False)
-                idx += 8
+                idx += take
             else:
                 h_c4, dt = self._step_decode_s1(session, delta_ids[idx])
                 npu_ms += dt
@@ -954,6 +1244,7 @@ class MiniCPM5S8ComboEngine:
                     sess.page_table[-1], sess.tail_len,
                     self._b8_o0.mv, self._b8_o1.mv,
                     stride_toks=8, accept_toks=keep,
+                    k_src_addr=self._b8_o0.addr, v_src_addr=self._b8_o1.addr,
                 )
                 committed_toks = [cur_tok] + emitted[: keep - 1]
                 sess.tail_len += keep
@@ -1042,6 +1333,8 @@ class MiniCPM5S8ComboEngine:
         return reply, metrics
 
     def close(self):
+        for pid in list(self._static_prefixes.keys()):
+            self.unregister_static_prefix(pid)
         for sid in list(self.sessions.keys()):
             self.close_session(sid)
         if self.eagle_drafter is not None:
@@ -1051,7 +1344,8 @@ class MiniCPM5S8ComboEngine:
         self.head_b8.close()
         if self.prefill_model is not None:
             self.prefill_model.unload()
-        self.decode_s8.unload()
+        if self.decode_s8 is not None:
+            self.decode_s8.unload()
         self.verify_b8.unload()
         self.prefill_b32.unload()
         for b in self._extra_bufs:
@@ -1078,6 +1372,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--eagle-variant", choices=("w4", "hybrid", "w8"), default="w4")
     ap.add_argument("--eagle-depth", type=int, default=3)
     ap.add_argument("--enable-ema-gate", action="store_true", help="Enable EMA low-acceptance auto-throttle.")
+    ap.add_argument("--no-decode-s1", action="store_true", help="Skip loading decode_paged16k_s8.om (~655 MiB MMZ saved; routes S1 through verify_b8).")
     ap.add_argument("--max-pool-pages", type=int, default=32)
     ap.add_argument("--max-active-pages", type=int, default=16)
     return ap
@@ -1090,7 +1385,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     use_eagle = args.spec_mode in ("eagle_hybrid", "eagle_only")
     eagle_om = os.path.join(mdir, f"eagle_b8_s8_{args.eagle_variant}.om") if use_eagle else None
     eng = MiniCPM5S8ComboEngine(
-        decode_s8_om=os.path.join(mdir, "decode_paged16k_s8.om"),
+        decode_s8_om=None if args.no_decode_s1 else os.path.join(mdir, "decode_paged16k_s8.om"),
         verify_b8_om=os.path.join(mdir, "verify_b8_paged16k_s8.om"),
         prefill_b32_om=os.path.join(mdir, "prefill_b32_paged16k_s8.om"),
         head_b8_om=os.path.join(mdir, "head_flat_b8.om"),

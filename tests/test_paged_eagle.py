@@ -368,3 +368,160 @@ def test_eagle1l_ttt_equivalence_when_torch_installed() -> None:
             v_cache = torch.cat([v_cache, v_k], dim=2)
             diff = (h_cur[:, 0, :] - ttt_outs[k][:, p + k, :]).abs().max().item()
             assert diff < 1e-4, f"TTT vs sequential mismatch at k={k}: {diff}"
+
+
+def test_eagle_and_target_copy_page_kv_exact_and_bounds() -> None:
+    from paged.paged_kv_manager import (
+        CH_STRIDE_BYTES_S8,
+        EaglePagedKVPoolS8,
+        K_POOL_HDR_BYTES,
+        PAGE_SLOTS,
+        PAGE_STRIDE_1L_S8,
+        PAGE_STRIDE_24_S8,
+        PagedKVPoolS8,
+    )
+
+    rt = _FakeSvpRuntime()
+    # 1) 24-layer S8 pool copy_page_kv
+    pool24 = PagedKVPoolS8(rt, max_pages=3)
+    p0 = pool24.alloc_page()
+    p1 = pool24.alloc_page()
+    pool24.scatter_chunk_kv_s8(
+        p0, 0,
+        memoryview(bytearray([0x3A] * (48 * 8 * 128))),
+        memoryview(bytearray([0x5C] * (48 * 8 * 128))),
+        stride_toks=8, accept_toks=6,
+    )
+    assert pool24.pages[p0].token_count == 6
+    with pytest.raises(ValueError):
+        pool24.copy_page_kv(p0, p1, valid_slots=7)
+    pool24.copy_page_kv(p0, p1, valid_slots=6)
+    assert pool24.pages[p1].token_count == 6
+    for ch in (0, 23, 47):
+        off = ch * CH_STRIDE_BYTES_S8
+        k_s = K_POOL_HDR_BYTES + p0 * PAGE_STRIDE_24_S8 + off
+        k_d = K_POOL_HDR_BYTES + p1 * PAGE_STRIDE_24_S8 + off
+        assert pool24.k_pool.mv[k_d : k_d + 6 * 128].tobytes() == pool24.k_pool.mv[k_s : k_s + 6 * 128].tobytes()
+        assert pool24.k_pool.mv[k_d : k_d + 128].tobytes() == bytes([0x3A]) * 128
+
+    # 2) 1-layer EAGLE S8 pool copy_page_kv (previously inherited broken 24L FP16 base method!)
+    epool = EaglePagedKVPoolS8(rt, max_pages=3)
+    ep0 = epool.alloc_page()
+    ep1 = epool.alloc_page()
+    epool.scatter_chunk_kv_s8(
+        ep0, 0,
+        memoryview(bytearray([0x2B] * (2 * 8 * 128))),
+        memoryview(bytearray([0x6D] * (2 * 8 * 128))),
+        stride_toks=8, accept_toks=5,
+    )
+    assert epool.pages[ep0].token_count == 5
+    with pytest.raises(ValueError):
+        epool.copy_page_kv(ep0, ep1, valid_slots=6)
+    epool.copy_page_kv(ep0, ep1, valid_slots=5)
+    assert epool.pages[ep1].token_count == 5
+    for kh in (0, 1):
+        off = kh * CH_STRIDE_BYTES_S8
+        k_d = K_POOL_HDR_BYTES + ep1 * PAGE_STRIDE_1L_S8 + off
+        v_d = ep1 * PAGE_STRIDE_1L_S8 + off
+        assert epool.k_pool.mv[k_d : k_d + 5 * 128].tobytes() == bytes([0x2B]) * (5 * 128)
+        assert epool.v_pool.mv[v_d : v_d + 5 * 128].tobytes() == bytes([0x6D]) * (5 * 128)
+
+
+def test_verify_b8_boundary_replay_and_static_prefix_zero_leak() -> None:
+    from paged.minicpm5_s8_engine import MiniCPM5S8ComboEngine, _HIDDEN_BYTES, _MASK_BYTES, _ROPE_BYTES, _S8_TOK_KV_BYTES
+    from paged.paged_kv_manager import PAGE_SLOTS, PagedKVPoolS8, PagedSession
+
+    # Construct a lightweight mock engine with decode_s8=None (no .om files needed!)
+    rt = _FakeSvpRuntime()
+    eng = object.__new__(MiniCPM5S8ComboEngine)
+    eng.rt = rt
+    eng.pool = PagedKVPoolS8(rt, max_pages=8)
+    eng.decode_s8 = None
+    eng.verify_b8 = _FakeModel()
+    eng.prefill_b32 = _FakeModel()
+    eng.eagle_drafter = None
+    eng.max_active_pages = 8
+    eng.sink_pages = 1
+    eng.spec_min_draft = 2
+    eng._c_lib = None
+    eng._b8_rope_pos = [-1] * 8
+    eng._b8_in0 = rt.alloc(8 * _HIDDEN_BYTES, zero=True)
+    eng._b8_in1 = rt.alloc(8 * _MASK_BYTES, zero=True)
+    eng._b8_in2 = rt.alloc(8 * _ROPE_BYTES, zero=True)
+    eng._b8_o0 = rt.alloc(8 * _S8_TOK_KV_BYTES, zero=True)
+    eng._b8_o1 = rt.alloc(8 * _S8_TOK_KV_BYTES, zero=True)
+    eng._b8_o2 = rt.alloc(8 * _HIDDEN_BYTES, zero=True)
+    eng.sessions = {}
+    eng._drafters = {}
+    eng._static_prefixes = {}
+
+    class _DummyEmbed:
+        def get_c4(self, tok_id: int) -> bytes:
+            return struct.pack("<I", tok_id) + b"\x00" * (_HIDDEN_BYTES - 4)
+
+    class _DummyRope:
+        def write_into(self, mv, off: int, pos: int) -> None:
+            struct.pack_into("<I", mv, off, pos)
+
+    eng.embed = _DummyEmbed()
+    eng.rope = _DummyRope()
+
+    # Record tail_len passed to verify_b8 during boundary replay at tail_len=1019!
+    tail_lens_seen: list[int] = []
+    orig_set_tail = eng.pool.set_tail_len
+    def _spy_tail(t: int):
+        tail_lens_seen.append(t)
+        return orig_set_tail(t)
+    eng.pool.set_tail_len = _spy_tail  # type: ignore[method-assign]
+
+    sess = eng.create_session("btest")
+    pid = eng.pool.alloc_page()
+    sess.page_table = [pid]
+    sess.tail_len = 1019
+    sess.next_pos = 1019
+    sess.resident_tokens = list(range(1019))
+    eng.pool.pages[pid].token_count = 1019
+    # Mark slot 4 of o2 so we verify offset=3 + m=2 -> last_slot = 4!
+    eng._b8_o2.mv[4 * _HIDDEN_BYTES : 4 * _HIDDEN_BYTES + 4] = b"ABCD"
+
+    h_c4, _dt, offset = eng._step_verify_b8_causal(sess, [5001, 5002])
+    assert tail_lens_seen == [1016]
+    assert offset == 3
+    assert sess.tail_len == 1021
+    assert sess.next_pos == 1021
+    assert h_c4[:4] == b"ABCD"
+    # Verify replay slots 0..2 got resident_tokens[1016..1018] and new slots 3..4 got [5001, 5002]!
+    got_toks = [struct.unpack_from("<I", eng._b8_in0.mv, i * _HIDDEN_BYTES)[0] for i in range(5)]
+    assert got_toks == [1016, 1017, 1018, 5001, 5002]
+    # Step remaining 2 tokens to exact 1023!
+    _h2, _dt2, off2 = eng._step_verify_b8_causal(sess, [5003, 5004])
+    assert off2 == 5 and sess.tail_len == PAGE_SLOTS
+    eng.close_session("btest")
+    assert eng.pool.stats()["free_pages"] == 8
+
+    # Test register_static_prefix + create_session_from_prefix + zero-copy reset_session_to_prefix!
+    eng._prefill_turn_delta = lambda s, tids: (  # type: ignore[method-assign]
+        s.page_table.append(eng.pool.alloc_page()) if not s.page_table else None,
+        setattr(s, "tail_len", len(tids)),
+        setattr(s, "next_pos", len(tids)),
+        s.resident_tokens.extend(tids),
+        setattr(s, "last_hidden_c4", b"\x11" * _HIDDEN_BYTES),
+        setattr(eng.pool.pages[s.page_table[-1]], "token_count", len(tids)),
+        {"prefill_wall_ms": 1.0},
+    )[-1]
+    reg = eng.register_static_prefix("sys", prefix_token_ids=[1, 2, 3, 4, 5])
+    assert reg["prefix_tokens"] == 5 and eng.pool.stats()["free_pages"] == 7
+    s1, _ = eng.create_session_from_prefix("worker", "sys")
+    p_worker = s1.page_table[0]
+    assert s1.tail_len == 5 and eng.pool.stats()["free_pages"] == 6
+    # Simulate turn appending 3 tokens without sealing Page 0
+    s1.tail_len = 8
+    s1.next_pos = 8
+    s1.resident_tokens.extend([90, 91, 92])
+    eng.pool.pages[p_worker].token_count = 8
+    # In-place zero-copy reset must keep exact same physical page & zero page leak!
+    s2, _ = eng.reset_session_to_prefix("worker", "sys")
+    assert s2 is s1 and s2.page_table == [p_worker] and s2.tail_len == 5 and s2.resident_tokens == [1, 2, 3, 4, 5]
+    eng.close_session("worker")
+    eng.unregister_static_prefix("sys")
+    assert eng.pool.stats()["free_pages"] == 8

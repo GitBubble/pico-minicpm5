@@ -1,19 +1,19 @@
-# 摄像头 Agent（`LiteLM-M`）PagedAttention + QAT + 1-Layer EAGLE-NPU 预发布清单
+# 摄像头 Agent（`LiteLM-M`）PagedAttention + QAT + 1-Layer EAGLE-NPU 发布清单（`r3`）
 
 [English](README.md)
 
-本目录归档预发布版本 [`camera-agent-paged-20261212-r2`](https://github.com/GitBubble/pico-minicpm5/releases/tag/camera-agent-paged-20261212-r2)（替代 [`camera-agent-paged-20261212-r1`](https://github.com/GitBubble/pico-minicpm5/releases/tag/camera-agent-paged-20261212-r1)，并保持 `r1` 全部 9 个 `v5b` 主模型文件 100% 逐字节不变）的发布清单、SHA-256 校验和、24 层 Native-S8 KV 缩放表、EAGLE-NPU 编译清单及 Euler Pi 2.0（Hi3403 / SS928V100，`SS928V100_SDK_V2.0.2.2`）实板（`[REAL-board]`）评测证据。
+本目录归档预发布版本 [`camera-agent-paged-20261212-r3`](https://github.com/GitBubble/pico-minicpm5/releases/tag/camera-agent-paged-20261212-r3)（替代 [`camera-agent-paged-20261212-r2`](https://github.com/GitBubble/pico-minicpm5/releases/tag/camera-agent-paged-20261212-r2)，保持全部 14 个 `.om`/`.bin`/`.json` 模型与词表文件 **100% 逐字节不变**，无需重新编译模型）的发布清单、SHA-256 校验和及 Euler Pi 2.0（Hi3403 / SS928V100，`SS928V100_SDK_V2.0.2.2`）全量 `[REAL-board]` 实板评测证据。
 
-## 核心实板结果（`v5b` 冠军主模型 + `LiteLM-M` 专属 EAGLE-NPU）
+## 核心实板结果（`r3` 瘦身运行时 + Tile-15 锚定 + 16K 方案 A 动态自适应 EAGLE）
 
-- **主模型精度（`v5b` Native-S8，与 `r1` 完全一致）**：
-  - Gate v3 Teacher-Forced Top-1（`cpu_short_prompt_golden.json`）：**`364 / 365`**（`99.73%`，`10 / 11` 零误差；超过 `>= 362` 门槛）。
-  - 独立 Free-Gen 贪婪对齐：**`10 / 11`**（`S8-OFF`）、**`9 / 11`**（`S8-PLD`）、**`11 / 11`** 工具名全对；全 130,560 词表余弦 **`min = 0.99351` / `p05 = 0.99581` / `mean = 0.99833`**。
-- **`r2` 新增：`LiteLM-M` 专属零 ATC 1-Layer EAGLE-NPU + 30K 词表树投机（推荐 `eagle_w4_d3_only`）**：
-  - **`camera11` 解码吞吐**：**`23.58 tok/s`** 均值（micro `23.40`；**10 个工具调用均值 `24.67 tok/s`**；峰值 **`29.05 tok/s`**，`eagle_w4_d3_hybrid` 峰值 **`29.79 tok/s`**），较 `S8-OFF`（`15.14`）提速 **+55.7%**，较 `S8-PLD`（`18.12`）提速 **+30.1%**。
-  - **精度保持**：**`10 / 11`** 语义工具+参数完全一致、**`11 / 11`** 工具名全对、**`9 / 11`** 与 `S8-OFF` 逐 Token 完全一致（仅 2 处 FP32 亚 ULP 平票：`0.0156` 与 `0.0625`）。
-  - **810-tok 共享热前缀双池缓存**：TTFT **`503.4 ms`**（仅比纯主模型 `474.1 ms` 增 `+29.3 ms`，较历史 ATC `74.5 s` 提速 **148×**），热前缀解码 **`23.83 tok/s`**。
-  - **1K→4K 跨页多轮（16K 双池常驻，纯 EAGLE `pld=0`）**：`822 → 3,736` tok 跨 4 页实板 **`26.62 → 23.38 → 19.10 → 17.70 → 17.28 tok/s`**（对比 `S8-OFF` **1.36×–1.73×**），峰值 MMZ **`2,621.4 MB`**，释放后 **`MMZ delta = +0.000 MB`**。
-  - **额外开销**：推荐 W4 套件仅增 **`40.79 MiB`** 磁盘与 **`+78.9 MB`** MMZ（`2,417.5 → 2,496.4 MB`）。
+- **主模型精度（`v5b` Native-S8，与 `r1`/`r2` 完全一致）**：
+  - Gate v3 Teacher-Forced Top-1：`364 / 365`（`99.73%`，`10 / 11` 零误差）；全 130,560 词表余弦 **`min = 0.99351` / `p05 = 0.99581` / `mean = 0.99833`**。
+- **`r3` 全面升级（零模型重编）**：
+  - **MMZ 峰值直降 `-704.2 MB`（`decode_s8_om=None`）**：6 页峰值 **`1,792.2 MB`**（对比 `r2` `2,496.4 MB`），**16K 方案 A**（`max_pool_pages=18`、`max_active_pages=16`、`sink_pages=1`）峰值仅 **`1,942.1 MB / 5,888 MB`**，全流程 **`MMZ delta = +0.000 MB`**。
+  - **810-tok 暖首字延迟降至 `180.3 ms`（较 `r2` 提速 `2.79×`，较历史 ATC 提速 `413×`）**：新增原生双池 `register_static_prefix` / 零拷贝 `reset_session_to_prefix`（`O(delta)` `truncate()` 复位仅 `1.29 ms`）与 C 侧 4 KiB 分段 DDR4 搬运（`libfast_spec.so`）。
+  - **Tile-15（`slot 1016`）硬件归约对齐**：彻底定位并零重编修复 `verify_b8` 与 `decode_s1` 的 DPICO 64-slot FP16 归约差异（Case 3 单 token 对比达 `h_cos=1.0000000, h_max=0.0000, tot_K=0/6144`），各深度精确率统一提升 **`+2 / 11`**（`d=4` 达 **`10 / 11` 逐 token 精确**；推荐 `T2` 达 **`9 / 11` 精确、`10 / 11` 语义参数精确、`11 / 11` 工具名全对**）。
+  - **`camera11` 解码再提速（推荐 `T2_xtight_w2`）**：宏平均 **`25.00 tok/s`**（micro **`24.82`**、10 工具调用均值 **`26.18`**、峰值 **`32.26 tok/s`**、Case 5 闲聊 **`13.26 tok/s`**；仅 `3.16` 次 EAGLE 调用 / `19.7 ms` draft，NPU 占比 **97.0%**）。
+  - **1K → 10K → 16K 封顶 → 17K 滑窗淘汰 → 复位回 1K 全生命周期验证（方案 A）**：双池全程钉住 Page 0 `<1K` 系统前缀且 `eagle_synced = True`：
+    - `1K` `26.64 tok/s`（暖 TTFT `197.2 ms`）→ `4K` `14.07–16.36` → `8K` `8.36` → **`10K` 标配** **`7.47–14.15 tok/s`**（较无投机 `4.53` 提速 **`1.65×–3.12×`**）→ **`16K` 封顶** **`6.02 tok/s`** → **`17K` 淘汰后** **`5.71 tok/s`** → 复位回 `1K` **`180.8 ms` / `27.06 tok/s`**。
 
-下载资产校验：`sha256sum -c --ignore-missing SHA256SUMS.camera-agent-paged`。详见 [`docs/CAMERA_AGENT_ZERO_ATC_QAT.zh-CN.md`](../../docs/CAMERA_AGENT_ZERO_ATC_QAT.zh-CN.md)。
+下载资产校验：`sha256sum -c --ignore-missing SHA256SUMS.camera-agent-paged`（从 `r2` 升级仅需更新 `65 KiB` 的 `camera-agent-paged-runtime.tar.gz`）。详见 [`docs/CAMERA_AGENT_ZERO_ATC_QAT.zh-CN.md`](../../docs/CAMERA_AGENT_ZERO_ATC_QAT.zh-CN.md)。

@@ -1,8 +1,8 @@
 {
   "schema": "pico.minicpm5.camera-agent-paged-manifest.v1",
-  "release_tag": "camera-agent-paged-20261212-r2",
-  "supersedes_release_tag": "camera-agent-paged-20261212-r1",
-  "created_utc": "2026-12-12T10:34:36Z",
+  "release_tag": "camera-agent-paged-20261212-r3",
+  "supersedes_release_tag": "camera-agent-paged-20261212-r2",
+  "created_utc": "2026-12-12T14:22:15Z",
   "target": {
     "soc": "Hi3403 / SS928V100",
     "reference_board": "Euler Pi 2.0 (EulerPi-A)",
@@ -269,6 +269,197 @@
       "note": "Offline M5 Max PyTorch Oracle reference (real silicon timings); all production claims use [REAL-board] fields above.",
       "w4_eagle_s8kv__w4_30k_d3_adapt_1k_tps": 24.44,
       "w4_eagle_s8kv__w4_30k_d4_adapt_1k_tps": 24.49
+    },
+    "r3_recommended_profile": "plan_a_16k_lean_t2_ctx_adaptive",
+    "r3_runtime_and_tile15_optimization": {
+      "decode_s8_om": null,
+      "verify_tile15_anchor": true,
+      "tile15_silicon_proof": {
+        "case3_tlen824_sl824_vs_decode_s1": {
+          "h_cos": 0.9987244,
+          "h_max": 2.875,
+          "tot_k_diff": 1756
+        },
+        "case3_tlen824_sl1016_vs_decode_s1": {
+          "h_cos": 1.0,
+          "h_max": 0.0,
+          "tot_k_diff": 0
+        },
+        "exact_recovery_delta": "+2/11 across every depth d=3..6 (d4 reaches 10/11 exact vs CPU FP32)"
+      },
+      "mmz_peak_6pg_mb": 1792.16,
+      "mmz_peak_16k_16pg_mb": 1917.08,
+      "mmz_peak_16k_plan_a_18pg_mb": 1942.07,
+      "mmz_saved_vs_r2_mb": -704.24,
+      "mmz_delta_mb": 0.0,
+      "warm_810tok_reset_ms": 1.29,
+      "warm_810tok_ttft_ms": 180.3,
+      "warm_ttft_speedup_vs_r2_x": 2.79,
+      "warm_ttft_speedup_vs_atc_x": 413.2,
+      "page_boundary_1015_to_1025_kv1_uncorrupted": true,
+      "camera11_t2_xtight_w2": {
+        "max_depth": 6,
+        "depth_min_ps": [
+          0.65,
+          0.52,
+          0.58,
+          0.62,
+          0.66
+        ],
+        "frontier_width": 2,
+        "single_branch_p": 0.88,
+        "min_frontier_p": 0.15,
+        "free_exact_cases": 9,
+        "semantic_tool_and_params_exact_cases": 10,
+        "tool_name_exact_cases": 11,
+        "macro_decode_tps": 25.0,
+        "micro_decode_tps": 24.82,
+        "macro_decode_tps_incl_first_head": 24.71,
+        "tool10_mean_decode_tps": 26.18,
+        "peak_decode_tps": 32.26,
+        "case5_refusal_decode_tps": 13.26,
+        "micro_e_tok_step": 2.634,
+        "mean_eagle_calls": 3.16,
+        "mean_draft_ms": 19.67,
+        "npu_share_pct": 97.0,
+        "host_cpu_overhead_ms_per_step": 3.26
+      },
+      "camera11_t6_w4_bk2": {
+        "max_depth": 6,
+        "depth_min_ps": [
+          0.55,
+          0.42,
+          0.48,
+          0.52,
+          0.56
+        ],
+        "frontier_width": 4,
+        "single_branch_p": 0.85,
+        "min_frontier_p": 0.1,
+        "free_exact_cases": 9,
+        "semantic_tool_and_params_exact_cases": 10,
+        "tool_name_exact_cases": 11,
+        "macro_decode_tps": 25.07,
+        "micro_decode_tps": 24.76,
+        "tool10_mean_decode_tps": 26.27,
+        "peak_decode_tps": 31.75,
+        "micro_e_tok_step": 2.7
+      },
+      "camera11_d4_max_exact": {
+        "max_depth": 4,
+        "free_exact_cases": 10,
+        "semantic_tool_and_params_exact_cases": 10,
+        "tool_name_exact_cases": 11,
+        "macro_decode_tps_incl_first_head": 21.97
+      },
+      "plan_a_16k_dynamic_lifecycle": {
+        "max_pool_pages": 18,
+        "max_active_pages": 16,
+        "sink_pages": 1,
+        "context_adaptive_tiers": {
+          "1_page_lt_1k": {
+            "max_depth": 6,
+            "frontier_width": 2,
+            "threshold_scale": 1.0
+          },
+          "2_to_5_pages_2k_5k": {
+            "max_depth": 6,
+            "frontier_width": 3,
+            "threshold_scale": 0.86
+          },
+          "6_to_16_pages_6k_16k": {
+            "max_depth": 7,
+            "frontier_width": 4,
+            "threshold_scale": 0.72
+          }
+        },
+        "mmz_peak_mb": 1942.07,
+        "mmz_delta_mb": 0.0,
+        "milestones": [
+          {
+            "stage": "1K_warm",
+            "active_tokens": 855,
+            "pages": 1,
+            "evicted": 0,
+            "ttft_ms": 197.2,
+            "dec_tps": 26.64,
+            "E": 3.2,
+            "sink_pinned": true,
+            "synced": true
+          },
+          {
+            "stage": "4K_grow",
+            "active_tokens": 3909,
+            "pages": 4,
+            "evicted": 0,
+            "pf_tok_s": 120.9,
+            "dec_tps": 14.07,
+            "E": 2.28,
+            "sink_pinned": true,
+            "synced": true
+          },
+          {
+            "stage": "8K_grow",
+            "active_tokens": 7904,
+            "pages": 8,
+            "evicted": 0,
+            "pf_tok_s": 72.5,
+            "dec_tps": 8.36,
+            "E": 2.0,
+            "sink_pinned": true,
+            "synced": true
+          },
+          {
+            "stage": "10K_std",
+            "active_tokens": 9902,
+            "pages": 10,
+            "evicted": 0,
+            "pf_tok_s": 54.0,
+            "dec_tps": 7.91,
+            "E": 2.13,
+            "sink_pinned": true,
+            "synced": true
+          },
+          {
+            "stage": "16K_cap",
+            "active_tokens": 15869,
+            "pages": 16,
+            "evicted": 0,
+            "pf_tok_s": 40.3,
+            "dec_tps": 6.02,
+            "E": 2.2,
+            "sink_pinned": true,
+            "synced": true
+          },
+          {
+            "stage": "17K_evict",
+            "active_tokens": 16070,
+            "pages": 16,
+            "evicted": 1,
+            "pf_tok_s": 33.8,
+            "dec_tps": 5.71,
+            "E": 2.13,
+            "sink_pinned": true,
+            "synced": true
+          }
+        ],
+        "ab_10k_live": {
+          "off_no_eagle_tps": 4.53,
+          "eagle_static_1k_tps": 7.42,
+          "eagle_ctx_adapt_tps": 7.47,
+          "semantic_recheck_10k_tps_range": [
+            10.07,
+            12.77,
+            14.15
+          ],
+          "semantic_recheck_10k_ptz_move_exact": true
+        },
+        "post_17k_reset": {
+          "fallback_clone_ms": 82.2,
+          "ttft_ms": 180.8,
+          "dec_tps": 27.06
+        }
+      }
     }
   },
   "assets": [
@@ -357,21 +548,52 @@
       "sha256": "d7eec322f89594d8c1d34f8dc01aab7fd9645d3e0cccd984320530152c2e3193"
     },
     {
+      "name": "camera-agent-paged-runtime.tar.gz",
+      "role": "paged-eagle-runtime-and-c-accelerator",
+      "bytes": 66865,
+      "sha256": "c62bce760f109ac6d46f62f62f8fdbfb45384829a5dc586bb6f3a68397945740"
+    },
+    {
       "name": "camera-agent-paged-evidence.tar.gz",
       "role": "board-verification-evidence",
-      "bytes": 11252,
-      "sha256": "0533f05c1e9a9246b3d50ece0a3c312ea2a6f8c17c3c3147f927b707a990d322"
+      "bytes": 22714,
+      "sha256": "7f63b3e0857e27cd22db37c0e8a626a6c0ca5083cf7f687923af73df16a48b90"
     }
   ],
   "evidence_files": [
-    "board_v5b_camera11_s8_report.json",
-    "board_v5b_camera11_s8_cosine.json",
-    "board_v5b_camera11_fp16_report.json",
+    "board_v5b_10k_semantic_check.json",
+    "board_v5b_16k_dynamic_plan_a.json",
     "board_v5b_camera11_fp16_cosine.json",
-    "litelm_m_final_board_summary.json",
-    "board_v5b_eagle_camera11_report.json",
+    "board_v5b_camera11_fp16_report.json",
+    "board_v5b_camera11_s8_cosine.json",
+    "board_v5b_camera11_s8_report.json",
     "board_v5b_eagle_4k_multiturn.json",
+    "board_v5b_eagle_camera11_report.json",
+    "board_v5b_phase1_runtime_opt.json",
+    "board_v5b_phase2_4k_multiturn.json",
+    "board_v5b_phase2_camera11_final.json",
+    "board_v5b_phase2_summary.json",
     "litelm_eagle_compile_manifest.json",
-    "litelm_eagle_final_summary.json"
-  ]
+    "litelm_eagle_final_summary.json",
+    "litelm_kv_s8_scales.json",
+    "litelm_m_final_board_summary.json"
+  ],
+  "runtime_accelerator": {
+    "path": "app/bin/libfast_spec.so",
+    "bytes": 25656,
+    "sha256": "b0896fa57e43d95ebd8ba54ce01fb9371fc41211acffffcd84fb504107f50228",
+    "exported_c_fast_paths": [
+      "fast_b8_argmax",
+      "fast_30k_topk",
+      "fast_write_rope_multi",
+      "fast_fill_mask_row",
+      "fast_unpack_f16_to_c4",
+      "fast_copy_u64",
+      "fast_scatter_kv_1l",
+      "fast_scatter_kv_24l_tree",
+      "fast_scatter_kv_24l_chunk",
+      "fast_copy_kv_24l",
+      "fast_copy_kv_1l"
+    ]
+  }
 }

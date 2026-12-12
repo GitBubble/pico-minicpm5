@@ -1,0 +1,127 @@
+{
+  "phase": "Phase-1 Runtime Optimization (#1 + #2 + #5)",
+  "board": "Euler Pi 2.0 (Hi3403 / SS928V100, SS928V100_SDK_V2.0.2.2)",
+  "changes": [
+    "app/native/fast_spec.c: added fast_copy_kv_24l, fast_copy_kv_1l, fast_scatter_kv_24l_chunk with 4 KiB stack-staged DDR4 burst copy",
+    "app/src/paged/paged_kv_manager.py: implemented EaglePagedKVPoolS8.copy_page_kv() + C-accelerated PagedKVPoolS8.copy_page_kv() / scatter_chunk_kv_s8()",
+    "app/src/paged/minicpm5_s8_engine.py: decode_s8_om=None mode (-704 MB MMZ) with S=1016 prefix-replay page-boundary safety, partial verify_b8 tail prefill (1..8), C-accelerated B32 prefill, native register_static_prefix / create_session_from_prefix / zero-copy reset_session_to_prefix"
+  ],
+  "real_board_before_vs_after": {
+    "mmz_peak_6pg_mb": {
+      "r2_before": 2496.4,
+      "phase1_after": 1792.16015625,
+      "delta_mb": -704.24
+    },
+    "mmz_peak_16k_mb": {
+      "r2_before": 2621.4,
+      "phase1_after": 1917.08203125,
+      "delta_mb": -704.32
+    },
+    "mmz_leak_delta_mb": {
+      "6pg": 0.0,
+      "16k": 0.0,
+      "reset_bench": 0.0
+    },
+    "cold_prefill_b32_ms": {
+      "r2_before": 4657.4,
+      "phase1_after": 4306.5
+    },
+    "warm_810tok_ttft_clone_ms": {
+      "r2_before": 503.4,
+      "phase1_after": 256.62,
+      "speedup_x": 1.96
+    },
+    "warm_810tok_ttft_reset_ms": {
+      "r2_before": 503.4,
+      "phase1_after": 195.46,
+      "min_ms": 191.52,
+      "speedup_vs_r2_x": 2.58,
+      "speedup_vs_atc_x": 381.2
+    },
+    "warm_vs_cold_bit_exact": "11/11 (clone) & 11/11 (reset) [up from 8/11 in r2]",
+    "page_boundary_kv1_uncorrupted": true,
+    "camera11_decode_tps": {
+      "cold_macro": 23.04,
+      "warm_clone_macro": 23.24,
+      "warm_reset_macro": 23.05,
+      "peak": 28.3
+    },
+    "camera11_accuracy": {
+      "exact": 7,
+      "semantic_kv": 8,
+      "tool_name": 11
+    }
+  },
+  "multiturn_16k_lean_turns": [
+    {
+      "turn": 1,
+      "ctx_len": 822,
+      "computed_prefill_tokens": 15,
+      "pages": 1,
+      "eagle_pages": 1,
+      "eagle_synced": true,
+      "ttft_ms": 197.84,
+      "pf_ms": 168.39,
+      "dec_tps": 25.85,
+      "e_tok_step": 2.91,
+      "eagle_steps": 11,
+      "s1_steps": 0
+    },
+    {
+      "turn": 2,
+      "ctx_len": 1550,
+      "computed_prefill_tokens": 695,
+      "pages": 2,
+      "eagle_pages": 2,
+      "eagle_synced": true,
+      "ttft_ms": 4607.22,
+      "pf_ms": 4591.03,
+      "dec_tps": 22.81,
+      "e_tok_step": 2.91,
+      "eagle_steps": 11,
+      "s1_steps": 0
+    },
+    {
+      "turn": 3,
+      "ctx_len": 2279,
+      "computed_prefill_tokens": 696,
+      "pages": 3,
+      "eagle_pages": 3,
+      "eagle_synced": true,
+      "ttft_ms": 5326.54,
+      "pf_ms": 5310.35,
+      "dec_tps": 18.68,
+      "e_tok_step": 2.67,
+      "eagle_steps": 12,
+      "s1_steps": 0
+    },
+    {
+      "turn": 4,
+      "ctx_len": 3011,
+      "computed_prefill_tokens": 699,
+      "pages": 3,
+      "eagle_pages": 3,
+      "eagle_synced": true,
+      "ttft_ms": 6070.65,
+      "pf_ms": 6054.47,
+      "dec_tps": 17.33,
+      "e_tok_step": 2.46,
+      "eagle_steps": 13,
+      "s1_steps": 0
+    },
+    {
+      "turn": 5,
+      "ctx_len": 3736,
+      "computed_prefill_tokens": 692,
+      "pages": 4,
+      "eagle_pages": 4,
+      "eagle_synced": true,
+      "ttft_ms": 7320.89,
+      "pf_ms": 7304.71,
+      "dec_tps": 16.93,
+      "e_tok_step": 2.67,
+      "eagle_steps": 12,
+      "s1_steps": 0
+    }
+  ]
+}

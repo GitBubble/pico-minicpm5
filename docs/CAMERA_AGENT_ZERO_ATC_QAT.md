@@ -98,7 +98,44 @@ Tested with `max_pool_pages=16` (`16K` 24L target pool + `16K` 1L EAGLE pool sim
 
 ---
 
-## 5. Reproducing Compilation & Scoring
+## 5. `r3` Runtime, Silicon Tile-15 Anchoring & 16K Plan-A Dynamic Scaling (`[REAL-board]`)
+
+Without modifying a single byte of the 14 `.om`/`.bin`/`.json` model artifacts from `r2`, **`camera-agent-paged-20261212-r3`** delivers four high-impact runtime and algorithmic upgrades verified end-to-end on Euler Pi 2.0:
+
+1. **Lean Mode (`decode_s8_om=None`) & C-Accelerated Dual-KV Operations (`-704.2 MB` MMZ)**:
+   - Drops the redundant `655.3 MiB` `decode_paged16k_s8.om` handle and routes single-token / page-boundary steps safely through `verify_b8_paged16k_s8.om` (with `S=1016` prefix-replay proven `kv1`-uncorrupted across `tail_len = 1015..1025`).
+   - Adds `fast_copy_kv_24l`, `fast_copy_kv_1l`, and `fast_scatter_kv_24l_chunk` (4 KiB stack-staged DDR4 burst copy) in `app/native/fast_spec.c` (`app/bin/libfast_spec.so`), native dual-KV static prefix APIs (`register_static_prefix`, `create_session_from_prefix`, zero-copy `reset_session_to_prefix`), and `O(delta)` `PromptLookupDrafter.truncate()` — slashing warm 810-token TTFT from **`503.4 ms` → `180.3 ms`** (`reset = 1.29 ms`, **`2.79×`** vs `r2`, **`413×`** vs legacy ATC `74.5 s`).
+2. **Silicon Tile-15 (`slot 1016`) Anchoring (`#8`, Zero Recompilation)**:
+   - Silicon X-ray proved zero compiler bugs in `verify_b8`/`prefill_b32` (`b32 vs b8 cos = 1.0000000, max = 0.0000`). Prior drift vs `decode_s1` stemmed strictly from IEEE-754 FP16 non-associativity across DPICO's 64-slot attention reduction tiles (`decode_s1` places the active token in Tile 15 `[960..1023]`, slot `1023`).
+   - Anchoring `verify_b8` scatter placement to **`slot 1016..1023`** (`verify_tile15_anchor=True`, `1016 + 8 == 1024` zero overflow) yields bit-exact single-token parity with `decode_s1` (`h_cos = 1.0000000, h_max = 0.0000, tot_K = 0/6144` on Case 3 `tlen=824`) and improves `camera11` exactness by **`+2 / 11`** across every depth (`d=3: 7→9/11`, **`d=4: 8→10/11`**, `d=5: 6→8/11`, `d=6: 7→9/11`).
+3. **Optimal-Stopping Adaptive EAGLE Depth (`d=1..7`) & C-Staged Pending Buffer**:
+   - Expands `EagleTreeDrafter` to `max_depth <= 7` with per-depth stopping thresholds `depth_min_ps` and C-staged `_commit_pool_addrs` (eliminating Python `bytes(uncached_mmz)` churn; host CPU overhead is now only **`3.26 ms/step` = `3.0%`**, **97.0% NPU**).
+   - Recommended **`T2_xtight_w2`** (`d=6`, `depth_min_ps=(0.65, 0.52, 0.58, 0.62, 0.66)`, `w=2`, `decode_s8_om=None`) reaches **`25.00 tok/s`** macro (`24.82` micro, **`26.18 tok/s`** on 10 tool calls, **`32.26 tok/s`** peak, **`13.26 tok/s`** Case 5 refusal, `9/11` exact / `10/11` semantic / `11/11` tool names) at **`1,792.2 MB`** MMZ (`MMZ delta = 0.000 MB`).
+4. **Plan-A 16K Cap & Context-Aware Dynamic Scaling (`1K → 10K → 16K → 17K Eviction`)**:
+   - Fixes `_maybe_seal_and_evict` to evict oldest middle page *before* allocating the new tail page (preventing OOM even when `max_pool_pages == max_active_pages`) while permanently pinning Page 0 (`sink_pages=1`, `<1K` system prompt).
+   - Dynamically scales EAGLE depth/width/thresholds with `active_pages` (`1 pg: d6/w2/1.00×`, `2–5 pg: d6/w3/0.86×`, `6–16 pg: d7/w4/0.72×`).
+   - Full lifecycle `[REAL-board]` (`max_pool_pages=18`, `max_active_pages=16`, **`MMZ peak = 1,942.07 MB`**, **`MMZ delta = 0.000 MB`**): `1K` `26.64 tok/s` (`ttft 197.2 ms`) → `4K` `14.07–16.36` → `8K` `8.36` → **`10K`** `7.47–14.15` (vs `4.53` `off`, **`1.65×–3.12×`**) → **`16K` cap** `6.02` → **`17K` eviction (`evict=1`, both Page-0 sinks pinned, `synced=True`)** `5.71` → post-17K reset back to `1K` (`82.2 ms` fallback clone, `180.8 ms` TTFT, `27.06 tok/s`).
+
+### 5.1 Production Configuration Reference (`r3`)
+
+| Parameter (CLI / Python `MiniCPM5S8ComboEngine`) | Recommended Default (`Plan-A 16K`) | Description & Tuning Guidance |
+|---|---|---|
+| `--no-decode-s1` / `decode_s8_om=None` | **`None`** | Saves `655.3 MiB` disk & `-704 MB` MMZ; routes single-token steps via Tile-15 anchored `verify_b8`. |
+| `--max-pool-pages` / `max_pool_pages` | **`18`** | Physical dual-KV pool (`12.5 MiB/page`): 16 active pages + 1 pinned `<1K` static prefix + 1 spare (`MMZ peak = 1,942 MB`). Use `6` for strict `<=4K` (`1,792 MB`). |
+| `--max-active-pages` / `max_active_pages` | **`16`** | Active context cap (`16 × 1,023 = 16,368` tokens); auto-evicts oldest middle page when exceeded. |
+| `sink_pages` | **`1`** | Permanently pins Page 0 (BOS + `<1K` camera system prompt / tool definitions) across eviction. |
+| `--spec-mode` / `spec_mode` | **`"eagle_only"`** | Pure EAGLE tree drafting (`pld=0`); avoids system-schema-vs-invocation PLD false matches. |
+| `--eagle-depth` / `eagle_max_depth` | **`6`** | Base max depth at 1K (`6`); Context-Aware tier auto-raises to `7` at `>= 6` pages (`6K–16K`). |
+| `--eagle-depth-min-ps` / `eagle_depth_min_ps` | **`(0.65, 0.52, 0.58, 0.62, 0.66)`** | Per-depth stopping thresholds for `d=2..6` (`T2_xtight_w2`). Use `None` + `d=4` for max exactness (`10/11`). |
+| `eagle_frontier_width` / `eagle_single_branch_p` | **`2` / `0.88`** | Base width at 1K; auto-widens to `3` (`2–5K`) and `4` (`6–16K`) with zero extra NPU latency. |
+| `eagle_context_adaptive` | **`True`** | Scales depth/width/thresholds by `active_pages` (`--no-eagle-context-adaptive` disables). |
+| `verify_tile15_anchor` | **`True`** | Anchors `verify_b8` scatter to Tile 15 (`slot 1016..1023`) for bit-exact `decode_s1` root parity. |
+
+> **Tool-Call Parsing Note**: `chat_turn()` decodes display `reply` with `skip_special_tokens=True` (which strips `<function>`/`<param>` special tokens). Production camera agents should decode `metrics["generated_ids"]` with `skip_special_tokens=False` to parse exact XML tool calls, and append `<|im_start|>tool` execution responses between consecutive multi-turn tool calls.
+
+---
+
+## 6. Reproducing Compilation & Scoring
 
 ```bash
 export PICO_DONOR_DIR=/path/to/donor_3handle_models

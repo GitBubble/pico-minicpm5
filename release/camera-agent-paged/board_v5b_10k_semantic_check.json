@@ -1,0 +1,70 @@
+{
+  "mmz_delta_mb": 0.0,
+  "rows": [
+    {
+      "stage": "1K",
+      "case": 0,
+      "active_tokens": 855,
+      "pages": 1,
+      "dec_tps": 26.63,
+      "E": 3.2,
+      "exp_fn": "ptz_move",
+      "got_fn": "ptz_move",
+      "tool_ok": true,
+      "sem_ok": true,
+      "raw": "<function name=\"ptz_move\">\n<param name=\"action\">move</param>\n<param name=\"direction\">left</param>\n<param name=\"angle\">转</param>\n</function>"
+    },
+    {
+      "stage": "4K",
+      "case": 1,
+      "active_tokens": 3972,
+      "pages": 4,
+      "dec_tps": 16.36,
+      "E": 2.67,
+      "exp_fn": "ptz_move",
+      "got_fn": "ptz_move",
+      "tool_ok": true,
+      "sem_ok": false,
+      "raw": "<function name=\"ptz_move\">\n<param name=\"action\">move</param>\n<param name=\"direction\">left</param>\n<param name=\"angle\">转</param>\n</function>"
+    },
+    {
+      "stage": "10K",
+      "case": 0,
+      "active_tokens": 9987,
+      "pages": 10,
+      "dec_tps": 10.07,
+      "E": 2.67,
+      "exp_fn": "ptz_move",
+      "got_fn": "ptz_move",
+      "tool_ok": true,
+      "sem_ok": true,
+      "raw": "<function name=\"ptz_move\">\n<param name=\"action\">move</param>\n<param name=\"direction\">left</param>\n<param name=\"angle\">转</param>\n</function>"
+    },
+    {
+      "stage": "10K_q2",
+      "case": 8,
+      "active_tokens": 10037,
+      "pages": 10,
+      "dec_tps": 12.77,
+      "E": 3.33,
+      "exp_fn": "camera_gain",
+      "got_fn": "camera_zoom",
+      "tool_ok": false,
+      "sem_ok": false,
+      "raw": "<function name=\"camera_zoom\">\n<param name=\"action\">zoom</param>\n<param name=\"direction\">out</param>\n<param name=\"angle\">大</param>\n</function>"
+    },
+    {
+      "stage": "10K_q3",
+      "case": 10,
+      "active_tokens": 10089,
+      "pages": 10,
+      "dec_tps": 14.15,
+      "E": 3.75,
+      "exp_fn": "ptz_move",
+      "got_fn": "camera_zoom",
+      "tool_ok": false,
+      "sem_ok": false,
+      "raw": "<function name=\"camera_zoom\">\n<param name=\"action\">zoom</param>\n<param name=\"direction\">out</param>\n<param name=\"angle\">小</param>\n</function>"
+    }
+  ]
+}

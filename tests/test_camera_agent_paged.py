@@ -19,8 +19,8 @@ def test_camera_agent_paged_manifest_checksums_and_hygiene() -> None:
     rel_dir = PROJECT / "release" / "camera-agent-paged"
     manifest = json.loads((rel_dir / "camera-agent-paged-manifest.v1.json").read_text(encoding="utf-8"))
     assert manifest["schema"] == "pico.minicpm5.camera-agent-paged-manifest.v1"
-    assert manifest["release_tag"] == "camera-agent-paged-20261212-r2"
-    assert manifest["supersedes_release_tag"] == "camera-agent-paged-20261212-r1"
+    assert manifest["release_tag"] == "camera-agent-paged-20261212-r3"
+    assert manifest["supersedes_release_tag"] == "camera-agent-paged-20261212-r2"
     assert manifest["safety_scope"]["camera_dispatch_allowed"] is False
     assert manifest["model_provenance"]["raw_checkpoint_included"] is False
     assert manifest["model_provenance"]["sdk_libraries_included"] is False
@@ -51,13 +51,26 @@ def test_camera_agent_paged_manifest_checksums_and_hygiene() -> None:
     assert len(mt["eagle_only_d3_turns"]) == 5
     assert all(t["eagle_synced"] is True and t["pld_steps"] == 0 for t in mt["eagle_only_d3_turns"])
 
+    r3 = manifest["real_board_results"]["r3_runtime_and_tile15_optimization"]
+    assert r3["decode_s8_om"] is None
+    assert r3["verify_tile15_anchor"] is True
+    assert r3["mmz_delta_mb"] == 0.0
+    assert r3["warm_810tok_ttft_ms"] < 200.0
+    assert r3["camera11_t2_xtight_w2"]["macro_decode_tps"] >= 25.0
+    assert r3["camera11_t2_xtight_w2"]["semantic_tool_and_params_exact_cases"] == 10
+    assert r3["camera11_t2_xtight_w2"]["tool_name_exact_cases"] == 11
+    assert r3["camera11_d4_max_exact"]["free_exact_cases"] == 10
+    p16 = r3["plan_a_16k_dynamic_lifecycle"]
+    assert p16["max_active_pages"] == 16 and p16["sink_pages"] == 1 and p16["mmz_delta_mb"] == 0.0
+    assert any(m["stage"] == "17K_evict" and m["evicted"] == 1 and m["sink_pinned"] and m["synced"] for m in p16["milestones"])
+
     sums_lines = [
         line.strip().split()
         for line in (rel_dir / "SHA256SUMS.camera-agent-paged").read_text(encoding="utf-8").splitlines()
         if line.strip()
     ]
     sums_map = {name: digest for digest, name in sums_lines}
-    assert len(sums_map) == len(manifest["assets"]) == 15
+    assert len(sums_map) == len(manifest["assets"]) == 16
     for asset in manifest["assets"]:
         assert sums_map[asset["name"]] == asset["sha256"]
         assert asset["bytes"] > 0

@@ -96,4 +96,41 @@
 | Turn 4 | `3,011 tok` | `3 / 3` | **`17.70 tok/s`** (`E=2.46`) | `12.97 tok/s` (`3,349 tok`) | **`1.36×`** |
 | Turn 5 | `3,736 tok` | `4 / 4` | **`17.28 tok/s`** (`E=2.67`) | `12.34 tok/s` (`4,186 tok`) | **`1.40×`** |
 
-预编译且经过实板验真的全套 `.om` 交付包（含未改动的 `v5b` 主模型 + 新增 `LiteLM-M` EAGLE-NPU 套件）与校验和发布在 [`camera-agent-paged-20261212-r2`](https://github.com/GitBubble/pico-minicpm5/releases/tag/camera-agent-paged-20261212-r2)（替代 [`camera-agent-paged-20261212-r1`](https://github.com/GitBubble/pico-minicpm5/releases/tag/camera-agent-paged-20261212-r1)），本地清单与实板证据见 [`release/camera-agent-paged/`](../release/camera-agent-paged/README.zh-CN.md)。
+---
+
+## 5. `r3` 瘦身运行时、Tile-15 硅级锚定与 16K 方案 A 动态自适应（`[REAL-board]`）
+
+在 **`r2` 全部 14 个 `.om`/`.bin`/`.json` 模型文件零字节改动（无需重编）** 的前提下，**`camera-agent-paged-20261212-r3`** 完成四项运行时与算法升级并全部在 Euler Pi 2.0 实板验真：
+
+1. **瘦身模式（`decode_s8_om=None`）与 C 加速双池静态前缀（`-704.2 MB` MMZ、`180.3 ms` 暖 TTFT）**：
+   - 跳过冗余的 `655.3 MiB` `decode_paged16k_s8.om`，单 token 及跨页边界经由 `verify_b8`（含 `S=1016` 前缀重放，已实板验证 `tail_len = 1015..1025` 下 24 层 `kv1` 零污染）安全路由；6 页 MMZ 峰值从 `2,496.4 MB` 降至 **`1,792.2 MB`**，**16K 方案 A**（18 页双池）峰值仅 **`1,942.1 MB / 5,888 MB`**，全流程 **`MMZ delta = 0.000 MB`**。
+   - 在 `app/native/fast_spec.c`（`app/bin/libfast_spec.so`）新增 4 KiB 栈分段 DDR4 突发搬运 `fast_copy_kv_24l` / `fast_copy_kv_1l` / `fast_scatter_kv_24l_chunk`，引擎新增原生双池 `register_static_prefix` / `create_session_from_prefix` / 零拷贝 `reset_session_to_prefix` 及 `O(delta)` `PromptLookupDrafter.truncate()`，810-tok 暖首字延迟由 **`503.4 ms` 压降至 `180.3 ms`**（复位仅 **`1.29 ms`**，较 `r2` 提速 **`2.79×`**，较历史 ATC `74.5 s` 提速 **`413×`**）。
+2. **Tile-15（`slot 1016`）硬件归约锚定（`#8`，零重编精度恢复）**：
+   - 芯片级 X-Ray 实证 `verify_b8`/`prefill_b32` 无编译器 Bug（`b32 vs b8 cos=1.0000000, max=0.0000`），差异源于 DPICO 64-slot FP16 注意力归约非结合性（`decode_s1` 固定在 Tile 15 `[960..1023]` 的 `slot 1023`）。
+   - 将 `verify_b8` 候选散写基址锚定至 **`slot 1016..1023`**（`verify_tile15_anchor=True`，`1016+8==1024` 零越界）后，Case 3（`tlen=824`）单 token 对比 `decode_s1` 达 **`h_cos=1.0000000, h_max=0.0000, tot_K=0/6144`**，`camera11` 全深度精确率统一提升 **`+2 / 11`**（`d=4` 恢复 **`10 / 11` 精确**，推荐 `T2` 达 **`9 / 11` 精确、`10 / 11` 语义参数精确、`11 / 11` 工具名全对**）。
+3. **最优停时自适应深度（`d=1..7`）+ C 中转零拷贝（`25.00 / 32.26 tok/s`，97% NPU 占比）**：
+   - `EagleTreeDrafter` 支持 `max_depth <= 7`、逐层停时门限 `depth_min_ps` 及 `_commit_pool_addrs` C 中转（每步主机 CPU 总开销仅 **`3.26 ms` = `3.0%`**，NPU 占 **97.0%**）。
+   - 生产推荐 **`T2_xtight_w2`**（`d=6`, `depth_min_ps=(0.65, 0.52, 0.58, 0.62, 0.66)`, `w=2`, `decode_s8_om=None`）在 `camera11` 达 **`25.00 tok/s`** 宏平均（micro **`24.82`**、10 工具均值 **`26.18`**、峰值 **`32.26 tok/s`**、Case 5 闲聊 **`13.26 tok/s`**，平均仅 `3.16` 次 EAGLE 调用 / `19.7 ms` draft）。
+4. **16K 方案 A 动态增页、先淘汰后分配与上下文自适应策略（1K → 10K → 16K → 17K 淘汰实测）**：
+   - 修复双池 `_maybe_seal_and_evict` 为**先淘汰最旧中间页再分配尾页**（满池零 OOM），永久钉住 Page 0（`sink_pages=1`，`<1K` 系统提示）。
+   - 按 `active_pages` 自动切换 EAGLE 档位（`1 页`: `d6/w2/1.00×` → `2–5 页`: `d6/w3/0.86×` → `6–16 页`: `d7/w4/0.72×`）。
+   - 全生命周期实板（`max_pool_pages=18`, `max_active_pages=16`, **`MMZ 峰值 1,942.07 MB`**, **`MMZ delta = 0.000 MB`**）：`1K` `26.64 tok/s`（暖 TTFT `197.2 ms`）→ `4K` `14.07–16.36` → `8K` `8.36` → **`10K` 标配** `7.47–14.15`（较 10K `off` `4.53` 提速 **`1.65×–3.12×`**）→ **`16K` 封顶** `6.02` → **`17K` 滑窗淘汰**（`evict=1`、双池 Page 0 钉住、`synced=True`）`5.71` → 复位回 `1K`（`82.2 ms` 回退拷贝、`180.8 ms` TTFT、`27.06 tok/s`）。
+
+### 5.1 生产配置参数说明（`r3`）
+
+| 参数（CLI / Python `MiniCPM5S8ComboEngine`） | 生产推荐默认值（方案 A 16K） | 含义与调优建议 |
+|---|---|---|
+| `--no-decode-s1` / `decode_s8_om=None` | **`None`** | 省 `655.3 MiB` 磁盘与 `-704 MB` MMZ；单 token 经 Tile-15 锚定的 `verify_b8` 无损执行。 |
+| `--max-pool-pages` / `max_pool_pages` | **`18`** | 双池物理页容量（每页仅 `12.5 MiB`）：16 页活跃 + 1 页 `<1K` 静态前缀 + 1 页余量（MMZ 峰值 `1,942 MB`）；仅跑 `<=4K` 可设 `6`（`1,792 MB`）。 |
+| `--max-active-pages` / `max_active_pages` | **`16`** | 活跃上下文上限（`16 × 1,023 = 16,368` tok），超出自动触发 O(1) 滑窗淘汰。 |
+| `sink_pages` | **`1`** | 永久钉住 Page 0（BOS + `<1K` 摄像头系统提示与工具定义），淘汰时不丢失。 |
+| `--spec-mode` / `spec_mode` | **`"eagle_only"`** | 纯 EAGLE 动态树投机（`pld=0`），避免系统工具定义文本与调用格式冲突导致的 PLD 误触发。 |
+| `--eagle-depth` / `eagle_max_depth` | **`6`** | 1K 基础最大深度；上下文自适应在 `>= 6` 页（`6K–16K`）自动提升至 `7`。 |
+| `--eagle-depth-min-ps` / `eagle_depth_min_ps` | **`(0.65, 0.52, 0.58, 0.62, 0.66)`** | `d=2..6` 逐层最优停时门限（`T2_xtight_w2`）；追求最高逐 token 精确（`10/11`）可设 `d=4, depth_min_ps=None`。 |
+| `eagle_frontier_width` / `eagle_single_branch_p` | **`2` / `0.88`** | 1K 前沿宽度；`2–5K` 自动扩至 `3`、`6–16K` 自动扩至 `4`（固定 batch 硬件零额外 NPU 耗时）。 |
+| `eagle_context_adaptive` | **`True`** | 按活跃页数动态缩放 EAGLE 深度/宽度/门限（`--no-eagle-context-adaptive` 可关闭）。 |
+| `verify_tile15_anchor` | **`True`** | 将 `verify_b8` 锚定至 Tile 15（`slot 1016..1023`），保持与 `decode_s1` 比特级根一致。 |
+
+> **工具调用解析提示**：`chat_turn()` 默认返回的显示文本 `reply` 使用 `skip_special_tokens=True`（会过滤 `<function>`/`<param>` 特殊 token）；摄像头业务解析工具调用请对 `metrics["generated_ids"]` 使用 `skip_special_tokens=False` 解码，并在连续多轮工具调用之间按模板回填 `<|im_start|>tool` 执行结果。
+
+预编译且经过实板验真的全套 `.om`、运行时与证据交付包发布在 [`camera-agent-paged-20261212-r3`](https://github.com/GitBubble/pico-minicpm5/releases/tag/camera-agent-paged-20261212-r3)（替代 [`camera-agent-paged-20261212-r2`](https://github.com/GitBubble/pico-minicpm5/releases/tag/camera-agent-paged-20261212-r2)），本地清单与实板证据见 [`release/camera-agent-paged/`](../release/camera-agent-paged/README.zh-CN.md)。

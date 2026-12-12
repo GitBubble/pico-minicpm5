@@ -1,0 +1,104 @@
+{
+  "head_30k": {
+    "output_om": "litelm_head_draft_30k_w4.om",
+    "v_draft": 30720,
+    "batch_b": 4,
+    "n_chunks": 192,
+    "n_tiles": 120,
+    "n_blocks": 30,
+    "h_bmax": 32,
+    "hdr_row_bytes": 1024,
+    "bmax_hdr_bytes": 4096,
+    "logit_row_bytes": 61440,
+    "out0_total_bytes": 987136,
+    "tmp_bytes": 1376256,
+    "om_bytes": 24115858,
+    "weight_cos": 0.993396
+  },
+  "eagle": {
+    "w4": {
+      "output_om": "litelm_eagle_b8_s8_w4.om",
+      "mode": "w4",
+      "words": 12916,
+      "size_mb": 17.67,
+      "tmp_mb": 7.0,
+      "scales": {
+        "s_fuse": 100.5,
+        "k_s8": 25.93694795693115,
+        "v_s8": 43.47147043976716,
+        "alpha_k": 4.492461892404854,
+        "alpha_v": 6.162068899546176,
+        "sx1": 55.6875,
+        "s_silu": 256.0,
+        "s_up": 256.0,
+        "s_act": 64.0
+      },
+      "w_cos": {
+        "fuse_proj": 0.99062,
+        "q_proj": 0.99409,
+        "k_proj": 0.99285,
+        "v_proj": 0.99335,
+        "o_proj": 0.99403,
+        "gate_proj": 0.99385,
+        "up_proj": 0.99364,
+        "down_proj": 0.99219
+      }
+    },
+    "hybrid": {
+      "output_om": "litelm_eagle_b8_s8_hybrid.om",
+      "mode": "hybrid",
+      "words": 12916,
+      "size_mb": 24.42,
+      "tmp_mb": 7.0,
+      "scales": {
+        "s_fuse": 100.5,
+        "k_s8": 25.93694795693115,
+        "v_s8": 43.47147043976716,
+        "alpha_k": 4.492461892404854,
+        "alpha_v": 6.162068899546176,
+        "sx1": 55.6875,
+        "s_silu": 256.0,
+        "s_up": 256.0,
+        "s_act": 64.0
+      },
+      "w_cos": {
+        "fuse_proj": 0.9999,
+        "q_proj": 0.9999,
+        "k_proj": 0.9999,
+        "v_proj": 0.9999,
+        "o_proj": 0.9999,
+        "gate_proj": 0.99385,
+        "up_proj": 0.99364,
+        "down_proj": 0.99219
+      }
+    },
+    "w8": {
+      "output_om": "litelm_eagle_b8_s8_w8.om",
+      "mode": "w8",
+      "words": 12916,
+      "size_mb": 34.54,
+      "tmp_mb": 7.0,
+      "scales": {
+        "s_fuse": 100.5,
+        "k_s8": 25.93694795693115,
+        "v_s8": 43.47147043976716,
+        "alpha_k": 4.492461892404854,
+        "alpha_v": 6.162068899546176,
+        "sx1": 55.6875,
+        "s_silu": 256.0,
+        "s_up": 256.0,
+        "s_act": 64.0
+      },
+      "w_cos": {
+        "fuse_proj": 0.9999,
+        "q_proj": 0.9999,
+        "k_proj": 0.9999,
+        "v_proj": 0.9999,
+        "o_proj": 0.9999,
+        "gate_proj": 0.9999,
+        "up_proj": 0.9999,
+        "down_proj": 0.9999
+      }
+    }
+  }
+}

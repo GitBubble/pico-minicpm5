@@ -29,6 +29,10 @@
   `eagle_b8_s8_{w4,hybrid,w8}.om`（`17.7 / 24.4 / 34.5 MiB`，板端实测 cosine
   `0.973 / 0.991 / 0.9988`）。
 - `medusa_heads_n24.py`：Phase-4 Medusa-5 V1/V2 编译器（保留用于消融复现）。
+- `repack_litelm_m.py`、`score_board_logits.py`：面向微调版 MiniCPM5-1B（`LiteLM-M`）
+  的零 ATC 权重/缩放/121 处截断解锁重打包编译器（真零偏置 `1/256` 头、逐通道 `kv_eq_k/v`
+  与 `alpha_k/v` 对齐）及全 130,560 词表余弦评分器（实板 `364/365`，对应预发布
+  [`camera-agent-paged-20261212-r1`](https://github.com/GitBubble/pico-minicpm5/releases/tag/camera-agent-paged-20261212-r1)）。
 
 ## 编译命令示例
 

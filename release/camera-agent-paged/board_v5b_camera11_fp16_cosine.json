@@ -1,0 +1,52 @@
+{
+  "n_tokens": 365,
+  "top1_agree_vs_fp32_logits": 360,
+  "min_cos": 0.987557,
+  "p01_cos": 0.992538,
+  "p05_cos": 0.995386,
+  "p50_cos": 0.998517,
+  "mean_cos": 0.99822,
+  "max_abs_diff_p95": 1.4355,
+  "mismatches": [
+    {
+      "global_tok": 114,
+      "pred": 1822,
+      "ref": 4778,
+      "cos": 0.997919,
+      "ref_margin": 0.2344,
+      "pred_logit_diff": 0.0156
+    },
+    {
+      "global_tok": 192,
+      "pred": 609,
+      "ref": 1637,
+      "cos": 0.996663,
+      "ref_margin": 0.0156,
+      "pred_logit_diff": 0.1562
+    },
+    {
+      "global_tok": 202,
+      "pred": 4494,
+      "ref": 95335,
+      "cos": 0.998769,
+      "ref_margin": 0.2188,
+      "pred_logit_diff": 0.625
+    },
+    {
+      "global_tok": 243,
+      "pred": 1822,
+      "ref": 4778,
+      "cos": 0.997919,
+      "ref_margin": 0.2344,
+      "pred_logit_diff": 0.0156
+    },
+    {
+      "global_tok": 313,
+      "pred": 1822,
+      "ref": 4778,
+      "cos": 0.998664,
+      "ref_margin": 0.0625,
+      "pred_logit_diff": 0.1875
+    }
+  ]
+}

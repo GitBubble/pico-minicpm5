@@ -1,0 +1,20 @@
+{
+  "n_tokens": 365,
+  "top1_agree_vs_fp32_logits": 364,
+  "min_cos": 0.993508,
+  "p01_cos": 0.994074,
+  "p05_cos": 0.995808,
+  "p50_cos": 0.998519,
+  "mean_cos": 0.998329,
+  "max_abs_diff_p95": 1.3025,
+  "mismatches": [
+    {
+      "global_tok": 176,
+      "pred": 2023,
+      "ref": 19214,
+      "cos": 0.999706,
+      "ref_margin": 0.4844,
+      "pred_logit_diff": 0.1406
+    }
+  ]
+}

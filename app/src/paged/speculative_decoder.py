@@ -420,13 +420,42 @@ class PromptLookupDrafter:
                     if len(lst) > 4:
                         del lst[0]
 
-    def draft(self, max_k: int) -> List[int]:
+    def truncate(self, new_len: int):
+        """O(delta) in-place rollback of the drafter to `tokens[:new_len]` (avoids re-indexing prefix!)."""
+        old_len = len(self.tokens)
+        if new_len >= old_len:
+            return
+        if new_len <= 0:
+            self.reset()
+            return
+        toks = self.tokens
+        for n in self.gram_sizes:
+            mp = self._maps[n]
+            lo = max(n, new_len + 1)
+            for pos in range(lo, old_len + 1):
+                key = tuple(toks[pos - n : pos])
+                lst = mp.get(key)
+                if lst is None:
+                    continue
+                if lst and lst[-1] == pos:
+                    lst.pop()
+                else:
+                    lst = [p for p in lst if p <= new_len]
+                if lst:
+                    mp[key] = lst
+                else:
+                    mp.pop(key, None)
+        del toks[new_len:]
+
+    def draft(self, max_k: int, min_gram: Optional[int] = None) -> List[int]:
         cap = min(max_k, self.max_draft)
         if cap < self.min_draft:
             return []
         toks = self.tokens
         L = len(toks)
         for n in self.gram_sizes:
+            if min_gram is not None and n < min_gram:
+                continue
             if L < n:
                 continue
             key = tuple(toks[L - n : L])
@@ -718,9 +747,11 @@ class EagleTreeDrafter:
         branch_k: int = 2,
         single_branch_p: float = 0.82,
         min_frontier_p: float = 0.12,
+        depth_min_ps: Optional[Sequence[float]] = None,
+        context_adaptive: bool = True,
         pos_offset: int = 0,
     ):
-        assert 1 <= max_depth <= 6
+        assert 1 <= max_depth <= 7
         assert 1 <= frontier_width <= 4
         self.rt = runtime
         self.rope = rope_writer
@@ -731,6 +762,10 @@ class EagleTreeDrafter:
         self.branch_k = branch_k
         self.single_branch_p = single_branch_p
         self.min_frontier_p = min_frontier_p
+        self.depth_min_ps: Optional[Tuple[float, ...]] = (
+            tuple(float(x) for x in depth_min_ps) if depth_min_ps is not None else None
+        )
+        self.context_adaptive = context_adaptive
         self.pos_offset = pos_offset
 
         self.pool = EaglePagedKVPoolS8(runtime, max_pages=max_pool_pages)
@@ -754,9 +789,12 @@ class EagleTreeDrafter:
         self.sessions: Dict[str, _EagleSessionState] = {}
         self._c_lib = get_fast_spec()
         self._c_extra = (ctypes.c_int32 * 16)()
-        # Preallocated cached C buffers for step hidden states `g` (zero Python bytes churn!)
-        self._g_pool = [(ctypes.c_ubyte * HIDDEN_C4_BYTES)() for _ in range(12)]
+        # Preallocated cached C buffers for step hidden states `g` (zero Python bytes churn; supports up to d=7, w=4!)
+        self._g_pool = [(ctypes.c_ubyte * HIDDEN_C4_BYTES)() for _ in range(28)]
         self._g_pool_addrs = [ctypes.addressof(b) for b in self._g_pool]
+        # Preallocated cached C staging buffers for fast uncached-MMZ -> RAM -> MMZ commit pairs!
+        self._commit_pool = [(ctypes.c_ubyte * HIDDEN_C4_BYTES)() for _ in range(16)]
+        self._commit_pool_addrs = [ctypes.addressof(b) for b in self._commit_pool]
         self._last_commit_slot: int = 0
 
         # Pre-initialize all 8 mask & RoPE slots once so unused slots (m..7) never need per-step writes!
@@ -773,7 +811,45 @@ class EagleTreeDrafter:
         self.last_draft_ms: float = 0.0
         self.last_eagle_calls: int = 0
         self.last_depth_reached: int = 0
+        self.last_eff_max_depth: int = max_depth
+        self.last_eff_frontier_width: int = frontier_width
         self.last_p1: float = 0.0
+
+    def resolve_context_params(
+        self, active_pages: int
+    ) -> Tuple[int, int, float, float, Optional[Tuple[float, ...]]]:
+        """Scale EAGLE depth/width/stopping thresholds dynamically with `active_pages` (1..16).
+
+        Because 24-layer `verify_b8` grows ~24x faster per page (~+14 ms/page) than 1-layer EAGLE
+        (~+0.57 ms/page), long contexts (6K-16K) earn higher throughput by widening the free B=4
+        frontier and relaxing stopping thresholds up to full d=7!
+        """
+        if not self.context_adaptive or active_pages <= 1:
+            return (
+                self.max_depth,
+                self.frontier_width,
+                self.single_branch_p,
+                self.min_frontier_p,
+                self.depth_min_ps,
+            )
+        if active_pages <= 5:
+            scale = 0.86
+            eff_d = min(7, max(self.max_depth, 6))
+            eff_w = max(self.frontier_width, 3)
+            eff_sp = min(self.single_branch_p, 0.86)
+            eff_mfp = min(self.min_frontier_p, 0.12)
+        else:
+            scale = 0.72
+            eff_d = 7
+            eff_w = 4
+            eff_sp = min(self.single_branch_p, 0.84)
+            eff_mfp = min(self.min_frontier_p, 0.10)
+        eff_dmps = (
+            tuple(round(p * scale, 4) for p in self.depth_min_ps)
+            if self.depth_min_ps is not None
+            else None
+        )
+        return eff_d, eff_w, eff_sp, eff_mfp, eff_dmps
 
     def create_session(self, session_id: str) -> _EagleSessionState:
         if session_id in self.sessions:
@@ -806,14 +882,15 @@ class EagleTreeDrafter:
             canon_pid, bhash, _ = self.pool.seal_page(tail_pid, parent_hash, page_toks)
             st.page_table[-1] = canon_pid
             st.page_hashes.append(bhash)
-            st.page_table.append(self.pool.alloc_page())
-            st.tail_len = 0
-            while len(st.page_table) > self.max_active_pages:
+            # Evict oldest middle page BEFORE allocating the new tail page so max_pool_pages == max_active_pages never OOMs!
+            while len(st.page_table) >= self.max_active_pages:
                 drop_idx = self.sink_pages
                 drop_pid = st.page_table.pop(drop_idx)
                 if drop_idx < len(st.page_hashes):
                     st.page_hashes.pop(drop_idx)
                 self.pool.release_page(drop_pid)
+            st.page_table.append(self.pool.alloc_page())
+            st.tail_len = 0
 
     def try_match_prefix_pages(self, session_id: str, token_ids: Sequence[int], target_matched_toks: int) -> bool:
         """Attempt to match the exact same sealed prefix pages in EAGLE's 1-layer S8 pool.
@@ -884,10 +961,13 @@ class EagleTreeDrafter:
         in0_addr, in1_addr, in2_addr = self.in0.addr, self.in1.addr, self.in2.addr
         base_pos = st.next_pos + self.pos_offset
         clib = self._c_lib
-        if clib is not None:
+        if clib is not None and in0_addr:
             for i in range(n):
                 h_b, tok_id = pairs[i]
-                in0_mv[i * HIDDEN_C4_BYTES : (i + 1) * HIDDEN_C4_BYTES] = h_b
+                if isinstance(h_b, int):
+                    clib.fast_copy_u64(in0_addr + i * HIDDEN_C4_BYTES, h_b, HIDDEN_C4_BYTES)
+                else:
+                    in0_mv[i * HIDDEN_C4_BYTES : (i + 1) * HIDDEN_C4_BYTES] = h_b
                 embed_lookup.write_c4_to_addr(tok_id, in0_addr, in0_mv, (8 + i) * HIDDEN_C4_BYTES)
                 valid = st.tail_len + i + 1
                 clib.fast_fill_mask_row(in1_addr + i * _MASK_BYTES_EAGLE, valid, self._c_extra, 0)
@@ -985,7 +1065,10 @@ class EagleTreeDrafter:
                 else:
                     # Stage the remaining 1..6 pairs (as immutable bytes) until 7 accumulate!
                     for h_b, tok_id in all_pairs[idx:]:
-                        st.pending_pairs.append((bytes(h_b), tok_id))
+                        if isinstance(h_b, int):
+                            st.pending_pairs.append((ctypes.string_at(h_b, HIDDEN_C4_BYTES), tok_id))
+                        else:
+                            st.pending_pairs.append((bytes(h_b), tok_id))
                     return None, total_ms
             if st.tail_len == PAGE_SLOTS:
                 self._maybe_seal_and_evict(st)
@@ -1058,16 +1141,26 @@ class EagleTreeDrafter:
         committed_tail = st.tail_len
         spec_tail = committed_tail
         committed_pos = st.next_pos
+        eff_max_depth, eff_w, eff_single_p, eff_min_fp, eff_depth_min_ps = self.resolve_context_params(
+            len(st.page_table)
+        )
+        self.last_eff_max_depth = eff_max_depth
+        self.last_eff_frontier_width = eff_w
 
-        # Steps d = 2 .. max_depth: Dynamic EAGLE-2 frontier expansion (using temporary KV slots >= committed_tail!)
-        for d in range(2, self.max_depth + 1):
+        # Steps d = 2 .. eff_max_depth: Context-aware optimal-stopping EAGLE-2 frontier expansion
+        for d in range(2, eff_max_depth + 1):
             if spec_tail > 1016:
                 break
             cands = sorted(cur_level_indices, key=lambda idx: -pool_nodes[idx][0])
-            if not cands or pool_nodes[cands[0]][0] < self.min_frontier_p:
+            if eff_depth_min_ps:
+                stop_p = eff_depth_min_ps[min(d - 2, len(eff_depth_min_ps) - 1)]
+            else:
+                stop_p = eff_min_fp
+            if not cands or pool_nodes[cands[0]][0] < stop_p:
                 break
-            w_lim = 1 if (pool_nodes[cands[0]][0] >= self.single_branch_p or self.frontier_width == 1) else self.frontier_width
-            frontier = [idx for idx in cands[:w_lim] if pool_nodes[idx][0] >= self.min_frontier_p]
+            w_lim = 1 if (pool_nodes[cands[0]][0] >= eff_single_p or eff_w == 1) else eff_w
+            branch_floor = min(stop_p, eff_min_fp)
+            frontier = [idx for idx in cands[:w_lim] if pool_nodes[idx][0] >= branch_floor]
             if not frontier:
                 break
 
@@ -1118,7 +1211,7 @@ class EagleTreeDrafter:
             self.model.execute()
             calls += 1
 
-            if d < self.max_depth and spec_tail + m <= PAGE_SLOTS:
+            if d < eff_max_depth and spec_tail + m <= PAGE_SLOTS:
                 self.pool.scatter_chunk_kv_s8(
                     st.page_table[-1], spec_tail, self.out0.mv, self.out1.mv,
                     stride_toks=8, accept_toks=m, update_count=False,
@@ -1133,7 +1226,7 @@ class EagleTreeDrafter:
             next_level_indices: List[int] = []
             for j, nidx in enumerate(frontier):
                 p_par = pool_nodes[nidx][0]
-                if d < self.max_depth:
+                if d < eff_max_depth:
                     if clib is not None:
                         g_ref = g_alloc
                         g_alloc += 1

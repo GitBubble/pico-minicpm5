@@ -1,0 +1,254 @@
+{
+  "phase": "Phase-2 (#8 Silicon Tile-15 Anchoring + #6 Optimal-Stopping Adaptive EAGLE Depth d=1..7 + O(delta) Prefix Reset)",
+  "board": "Euler Pi 2.0 (Hi3403 / SS928V100, SS928V100_SDK_V2.0.2.2)",
+  "evidence_level": "REAL-board",
+  "root_cause_audit_8": {
+    "finding": "Zero compiler bugs in verify_b8_paged16k_s8.om / prefill_b32_paged16k_s8.om (b32 vs b8 cos=1.0000000, max=0.0000). Numerical drift vs decode_s1 was caused strictly by IEEE-754 FP16 non-associativity across DPICO 64-slot attention reduction tiles (decode_s1 places current token at Tile 15 slot 1023 [960..1023]; verify_b8 previously placed candidates at tail_len).",
+    "fix": "Anchor verify_b8 scatter_base to slot 1016 (slots 1016..1023 inside Tile 15 [960..1023], zero kv1 overflow since 1016+8==1024) for tree verify, PLD verify, and single-token decode_s8=None causal steps whenever tail_len <= 1016. Zero .om recompilation, 0.000 ms latency overhead.",
+    "silicon_proof": {
+      "case3_tlen824_single_token_vs_decode_s1": {
+        "before_sl824": {
+          "h_cos": 0.9987244,
+          "h_max": 2.875,
+          "first_diff_layer": 1,
+          "tot_k_diff": 1756
+        },
+        "sl959_tile14": {
+          "h_cos": 0.9994322,
+          "h_max": 0.6211,
+          "first_diff_layer": 9,
+          "tot_k_diff": 929
+        },
+        "after_sl960_to_1016_tile15": {
+          "h_cos": 1.0,
+          "h_max": 0.0,
+          "first_diff_layer": -1,
+          "tot_k_diff": 0
+        }
+      },
+      "camera11_exact_recovery_across_depths": {
+        "d3_tlen_to_1016": "7/11 -> 9/11 (+2)",
+        "d4_tlen_to_1016": "8/11 -> 10/11 (+2, matching v5b decode_s1 champion!)",
+        "d5_tlen_to_1016": "6/11 -> 8/11 (+2)",
+        "d6_tlen_to_1016": "7/11 -> 9/11 (+2)"
+      }
+    }
+  },
+  "adaptive_depth_and_runtime_6": {
+    "changes": [
+      "EagleTreeDrafter: max_depth expanded to 7, per-depth optimal-stopping depth_min_ps gate, C-staged _commit_pool_addrs eliminating Python bytes(uncached_mmz) churn",
+      "PromptLookupDrafter: O(delta) truncate(new_len) cutting reset_session_to_prefix from 12.7 ms -> 1.29 ms (warm 810-tok TTFT 180.3 ms) + min_gram=3 guard for hybrid modes",
+      "MiniCPM5S8ComboEngine: verify_tile15_anchor=True default, C-accelerated _run_verify_b8_step, CLI defaults --eagle-depth 6 --eagle-depth-min-ps 0.65,0.52,0.58,0.62,0.66"
+    ],
+    "camera11_real_board_lean_no_decode_s1": {
+      "mmz_peak_6pg_mb": 1792.16,
+      "mmz_saved_vs_r2_mb": -704.24,
+      "mmz_delta_mb": 0.0,
+      "warm_810tok_reset_ms": 1.29,
+      "warm_810tok_ttft_ms": 180.3,
+      "warm_ttft_speedup_vs_r2_x": 2.79,
+      "warm_ttft_speedup_vs_atc_x": 413.2,
+      "configs": {
+        "r2_baseline_d3_with_decode_s1": {
+          "mmz_peak_mb": 2496.4,
+          "warm_ttft_ms": 503.4,
+          "exact": 8,
+          "semantic_exact": 10,
+          "tool_name_exact": 11,
+          "macro_tps_r2": 23.58,
+          "micro_tps_r2": 23.4,
+          "tool10_macro_r2": 24.67,
+          "peak_tps_r2": 29.05,
+          "case5_tps": 12.72
+        },
+        "phase1_lean_d3_no_tile15": {
+          "mmz_peak_mb": 1792.16,
+          "warm_ttft_ms": 195.5,
+          "exact": 7,
+          "semantic_exact": 8,
+          "tool_name_exact": 11,
+          "macro_tps_r2": 23.05,
+          "peak_tps_r2": 28.3
+        },
+        "phase2_T2_xtight_w2_recommended": {
+          "config": {
+            "max_depth": 6,
+            "depth_min_ps": [
+              0.65,
+              0.52,
+              0.58,
+              0.62,
+              0.66
+            ],
+            "frontier_width": 2,
+            "branch_k": 2,
+            "single_branch_p": 0.88,
+            "min_frontier_p": 0.15
+          },
+          "mmz_peak_mb": 1792.16,
+          "warm_ttft_ms": 180.4,
+          "exact": 9,
+          "semantic_exact": 10,
+          "tool_name_exact": 11,
+          "macro_tps_r2": 25.0,
+          "micro_tps_r2": 24.82,
+          "macro_tps_incl_head0": 24.71,
+          "tool10_macro_r2": 26.18,
+          "peak_tps_r2": 32.26,
+          "case5_tps_r2": 13.26,
+          "micro_E": 2.634,
+          "mean_calls": 3.16,
+          "mean_draft_ms": 19.67
+        },
+        "phase2_T6_F_w4_bk2": {
+          "config": {
+            "max_depth": 6,
+            "depth_min_ps": [
+              0.55,
+              0.42,
+              0.48,
+              0.52,
+              0.56
+            ],
+            "frontier_width": 4,
+            "branch_k": 2,
+            "single_branch_p": 0.85,
+            "min_frontier_p": 0.1
+          },
+          "mmz_peak_mb": 1792.16,
+          "warm_ttft_ms": 180.3,
+          "exact": 9,
+          "semantic_exact": 10,
+          "tool_name_exact": 11,
+          "macro_tps_r2": 25.07,
+          "micro_tps_r2": 24.76,
+          "macro_tps_incl_head0": 24.77,
+          "tool10_macro_r2": 26.27,
+          "peak_tps_r2": 31.75,
+          "case5_tps_r2": 13.03,
+          "micro_E": 2.7,
+          "mean_calls": 3.64,
+          "mean_draft_ms": 22.58
+        },
+        "phase2_B_d4_only_t15_max_exact": {
+          "mmz_peak_mb": 1792.16,
+          "warm_ttft_ms": 180.3,
+          "exact": 10,
+          "semantic_exact": 10,
+          "tool_name_exact": 11,
+          "macro_tps_incl_head0": 21.97,
+          "micro_E": 2.451
+        }
+      }
+    },
+    "multiturn_1k_to_4k_16k_pool_lean": {
+      "mmz_peak_16k_mb": 1917.08,
+      "mmz_saved_vs_r2_mb": -704.32,
+      "mmz_delta_mb": 0.0,
+      "T2_xtight_w2_turns": [
+        {
+          "turn": 1,
+          "ctx": 822,
+          "pages": 1,
+          "synced": true,
+          "ttft_ms": 197.1,
+          "dec_tps": 26.67,
+          "overall_tps": 26.87,
+          "E": 3.2
+        },
+        {
+          "turn": 2,
+          "ctx": 1550,
+          "pages": 2,
+          "synced": true,
+          "ttft_ms": 4618.8,
+          "dec_tps": 20.87,
+          "overall_tps": 21.32,
+          "E": 2.67
+        },
+        {
+          "turn": 3,
+          "ctx": 2279,
+          "pages": 3,
+          "synced": true,
+          "ttft_ms": 5339.5,
+          "dec_tps": 18.34,
+          "overall_tps": 18.75,
+          "E": 2.67
+        },
+        {
+          "turn": 4,
+          "ctx": 3011,
+          "pages": 3,
+          "synced": true,
+          "ttft_ms": 6084.9,
+          "dec_tps": 18.46,
+          "overall_tps": 18.87,
+          "E": 2.67
+        },
+        {
+          "turn": 5,
+          "ctx": 3736,
+          "pages": 4,
+          "synced": true,
+          "ttft_ms": 7334.8,
+          "dec_tps": 16.59,
+          "overall_tps": 16.98,
+          "E": 2.67
+        }
+      ],
+      "T6_F_w4_bk2_turns": [
+        {
+          "turn": 1,
+          "ctx": 822,
+          "pages": 1,
+          "synced": true,
+          "ttft_ms": 181.0,
+          "dec_tps": 26.56,
+          "overall_tps": 27.06,
+          "E": 3.2
+        },
+        {
+          "turn": 2,
+          "ctx": 1550,
+          "pages": 2,
+          "synced": true,
+          "ttft_ms": 4571.8,
+          "dec_tps": 20.09,
+          "overall_tps": 20.53,
+          "E": 2.67
+        },
+        {
+          "turn": 3,
+          "ctx": 2279,
+          "pages": 3,
+          "synced": true,
+          "ttft_ms": 5340.4,
+          "dec_tps": 17.76,
+          "overall_tps": 18.17,
+          "E": 2.67
+        },
+        {
+          "turn": 4,
+          "ctx": 3011,
+          "pages": 3,
+          "synced": true,
+          "ttft_ms": 6075.1,
+          "dec_tps": 19.19,
+          "overall_tps": 19.62,
+          "E": 2.91
+        },
+        {
+          "turn": 5,
+          "ctx": 3736,
+          "pages": 4,
+          "synced": true,
+          "ttft_ms": 7326.8,
+          "dec_tps": 16.32,
+          "overall_tps": 16.71,
+          "E": 2.67
+        }
+      ]
+    }
+  }
+}

@@ -73,6 +73,20 @@ def get_fast_spec() -> Optional[ctypes.CDLL]:
                 lib.fast_scatter_kv_24l_tree.argtypes = [c_vp, c_vp, c_vp, c_vp, c_u32, c_u32, c_i32p, c_i32]
                 lib.fast_scatter_kv_24l_tree.restype = None
 
+                if hasattr(lib, "fast_scatter_kv_24l_chunk"):
+                    lib.fast_scatter_kv_24l_chunk.argtypes = [
+                        c_vp, c_vp, c_vp, c_vp, c_u32, c_u32, c_u32, c_u32,
+                    ]
+                    lib.fast_scatter_kv_24l_chunk.restype = None
+
+                if hasattr(lib, "fast_copy_kv_24l"):
+                    lib.fast_copy_kv_24l.argtypes = [c_vp, c_vp, c_u32, c_u32, c_u32]
+                    lib.fast_copy_kv_24l.restype = None
+
+                if hasattr(lib, "fast_copy_kv_1l"):
+                    lib.fast_copy_kv_1l.argtypes = [c_vp, c_vp, c_u32, c_u32, c_u32]
+                    lib.fast_copy_kv_1l.restype = None
+
                 _LIB = lib
                 return _LIB
             except OSError:

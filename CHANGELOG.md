@@ -4,6 +4,44 @@
 
 ## Unreleased
 
+### Camera-Agent (`LiteLM-M`) Zero-ATC 1K–16K PagedAttention + QAT + 1-Layer EAGLE-NPU (`camera-agent-paged-20261212-r2`)
+
+- Added dedicated Zero-ATC **1-Layer EAGLE-NPU + 30,720-vocab W4-PLUT Tree Drafter**
+  assets for `LiteLM-M` (`litelm_eagle_b8_s8_{w4,hybrid,w8}.om`,
+  `litelm_head_draft_30k_w4.om`, `litelm_draft_vocab_ids_30720.bin`) on top of
+  the bit-identical preserved `v5b` target engine (`r1`), trained strictly
+  zero-leakage (`0` 6-gram overlaps with `camera11`, `0` banned camera terms;
+  `97.26%` unseen `camera11` 30K draft-vocab coverage).
+- Measured on Euler Pi 2.0 (`SS928V100_SDK_V2.0.2.2`, `MMZ delta = +0.000 MB`,
+  records in `release/camera-agent-paged/`):
+  - Recommended `eagle_w4_d3_only` (`+40.79 MiB` disk, `+78.9 MB` MMZ) reaches
+    **`23.58 tok/s`** `camera11` macro mean (`23.40` micro; **`24.67 tok/s`**
+    across 10 tool-calling cases; **`29.05 tok/s`** peak; **`29.79 tok/s`** peak
+    with `eagle_w4_d3_hybrid`), **+55.7%** over `S8-OFF` (`15.14 tok/s`) and
+    **+30.1%** over `S8-PLD` (`18.12 tok/s`), while keeping **`10 / 11`** exact
+    semantic tool+parameter parity (`11 / 11` tool names, `9 / 11` bit-exact vs
+    `S8-OFF`).
+  - Dual-KV warm 810-token camera system prefix cache delivers **`503.4 ms`**
+    TTFT (`+29.3 ms` over target-only `474.1 ms`; `148×` faster than legacy ATC)
+    with **`23.83 tok/s`** warm decode.
+  - 1K–4K multi-page verification with 16K dual pools resident (`MMZ peak =
+    2,621.4 MB`, `delta = +0.000 MB`): pure EAGLE-W4 (`pld = 0`) sustains
+    **`26.62 -> 23.38 -> 19.10 -> 17.70 -> 17.28 tok/s`** (`1.36×–1.73×` vs
+    `S8-OFF`).
+- Preserved `r1` (`v5b` target) components & compiler additions:
+  - `experimental/zero_atc_compiler/repack_litelm_m.py` (Zero-ATC direct W8/QAT
+    weight & scale repacker with complete 121-node DPICO clamp widening across
+    `add_mid`, `rope_q`, `pv`, Cube FP16/S16, S16 vector quantizers, and head
+    `N03`, true zero-bias `1/256` LM-Head, and orthogonal per-channel `kv_eq_k/v`
+    + per-layer `alpha_k/v` parity) and `score_board_logits.py` (exact 130,560-vocab
+    cosine & margin scorer).
+  - Target `v5b` Native-S8 achieves **`364 / 365` (`99.73%`)** Gate v3 forced
+    top-1 (`10 / 11` exact forced & free-gen greedy parity, `11 / 11` exact tool
+    names), full-vocab cosine **`min = 0.99351 / mean = 0.99833`**, **`3,890.8 ms`**
+    cold `prefill_b32`, and **`474.1 ms`** warm 810-tok TTFT.
+- Updated: [docs/CAMERA_AGENT_ZERO_ATC_QAT.md](docs/CAMERA_AGENT_ZERO_ATC_QAT.md)
+  and [release/camera-agent-paged/README.md](release/camera-agent-paged/README.md).
+
 ### Zero-ATC Native-S8 PagedAttention, B32 Prefill & 1-Layer EAGLE-NPU
 
 - Added the Native-S8 PagedAttention and speculative decoding board runtime
